@@ -109,6 +109,42 @@ func _next_label(it: Dictionary) -> String:
 	return "탭→오븐"
 
 
+## 보유 빵 현황: 진열대에 있는 빵 수 + 만들고 있는 빵 수 (반죽 판 × 1판 개수)
+func stock_counts() -> Dictionary:
+	var out := {}
+	for t in D.BREAD_ORDER:
+		out[t] = [0, 0]
+	for b in S.shelf:
+		out[b.type][0] += 1
+	for arr in [S.proofer, S.shaper, S.oven, S.rack]:
+		for it in arr:
+			if it != null:
+				out[it.type][1] += D.batch_of(it.type)
+	return out
+
+
+func _draw_stock() -> void:
+	var types := D.unlocked_breads(int(S.day))
+	var counts := stock_counts()
+	var r := Rect2(4, 35, 632, 24)
+	UIUtil.rounded(self, r, Color(0.16, 0.10, 0.06, 0.82), Color(0, 0, 0, 0), 6)
+	UIUtil.text(self, "보유 빵", r.position + Vector2(6, 11), 9, Color(1.0, 0.85, 0.55))
+	UIUtil.text(self, "진열+제작", r.position + Vector2(4, 21), 6, Color(1.0, 0.85, 0.55, 0.7))
+	var w := (r.size.x - 46) / maxf(1.0, types.size())
+	for i in types.size():
+		var t: String = types[i]
+		var x := r.position.x + 46 + i * w
+		var c: Array = counts[t]
+		var empty: bool = int(c[0]) == 0
+		Art.bread(self, t, Vector2(x + 10, r.position.y + 12), 0.6, Color(0, 0, 0, 0), 0.5 if empty and int(c[1]) == 0 else 1.0)
+		var col := Color(1.0, 0.45, 0.4) if empty else Color(1.0, 0.97, 0.92)
+		UIUtil.text(self, "x%d" % int(c[0]), Vector2(x + 20, r.position.y + 11), 9, col)
+		if int(c[1]) > 0:
+			UIUtil.text(self, "+%d" % int(c[1]), Vector2(x + 20, r.position.y + 21), 7, Color(0.6, 0.9, 0.6))
+		elif w > 40:
+			UIUtil.text(self, D.BREADS[t].name.left(3), Vector2(x + 20, r.position.y + 21), 6, Color(1, 1, 1, 0.45))
+
+
 func _draw() -> void:
 	if S.is_empty():
 		return
@@ -126,15 +162,17 @@ func _draw() -> void:
 
 	# 벽 선반: 발효종(르방) 병
 	draw_rect(Rect2(10, 150, 96, 4), Color(0.55, 0.40, 0.25))
-	if S.flags.get("levain", false):
-		var jar := Rect2(44, 118, 26, 32)
+	if S.get("levain") != null:
+		var lvd: Dictionary = D.LEVAINS[S.levain.type]
+		var v := float(S.levain.v)
+		var jar := Rect2(44, 112, 26, 36)
 		UIUtil.rounded(self, jar, Color(0.85, 0.92, 0.95, 0.75), Color(0.5, 0.6, 0.65), 4, 1)
-		var lv := 0.55 + 0.06 * sin(_t * 1.5)
-		draw_rect(Rect2(jar.position.x + 3, jar.end.y - 3 - 26 * lv, jar.size.x - 6, 26 * lv), Color(0.95, 0.90, 0.78))
+		var lv := (0.2 + 0.7 * v / 100.0) + 0.04 * sin(_t * 1.5)
+		draw_rect(Rect2(jar.position.x + 3, jar.end.y - 3 - 30 * lv, jar.size.x - 6, 30 * lv), lvd.color)
 		for k in 3:
-			draw_circle(Vector2(jar.position.x + 8 + k * 5, jar.end.y - 8 - k * 4), 1.2, Color(1, 1, 1, 0.8))
+			draw_circle(Vector2(jar.position.x + 8 + k * 5, jar.end.y - 8 - k * 4), 1.2, Color(1, 1, 1, 0.8 if v >= 50.0 else 0.3))
 		draw_rect(Rect2(jar.position.x - 1, jar.position.y - 3, jar.size.x + 2, 4), Color(0.6, 0.45, 0.3))
-		UIUtil.tag(self, "르방", Vector2(57, 112), 8)
+		UIUtil.tag(self, "%s %s" % [str(lvd.name).replace(" 르방", ""), D.levain_grade(v)], Vector2(57, 104), 8)
 	else:
 		UIUtil.text(self, "(빈 자리)", Vector2(10, 146), 8, Color(0.4, 0.4, 0.4, 0.5), HORIZONTAL_ALIGNMENT_CENTER, 96)
 
@@ -210,7 +248,7 @@ func _draw() -> void:
 				draw_circle(r.position + Vector2(r.size.x / 2 - 10 + k * 10, 14 - ph2 * 12), 2.5 + ph2 * 3.0, Color(0.6, 0.6, 0.6, 0.6 * (1.0 - ph2)))
 		UIUtil.gauge(self, Rect2(r.position + Vector2(8, 32), Vector2(r.size.x - 16, 5)), b, D.BAKE_MAX, D.BAKE_BAND)
 		var txt := "굽는 중…" if b < 0.6 else ("노릇해지는 중" if b < 0.85 else ("황금빛!" if b < 1.08 else ("진한 갈색…" if b < 1.3 else "타고 있어요!")))
-		UIUtil.text(self, "%s x%d%s" % [D.BREADS[it.type].name, D.BATCH, " (공정 생략)" if it.get("skip", false) else ""], r.position + Vector2(0, 47), 7, Color(1.0, 0.88, 0.71, 0.8), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		UIUtil.text(self, "%s x%d%s" % [D.BREADS[it.type].name, D.batch_of(it.type), " (공정 생략)" if it.get("skip", false) else ""], r.position + Vector2(0, 47), 7, Color(1.0, 0.88, 0.71, 0.8), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		UIUtil.text(self, txt + " · 탭해서 꺼내기", r.position + Vector2(0, 57), 7, Color(1.0, 0.88, 0.71), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	UIUtil.tag(self, "④ 오븐", OVEN.position + Vector2(OVEN.size.x / 2, -2))
 
@@ -241,6 +279,8 @@ func _draw() -> void:
 		UIUtil.rounded(self, Rect2(r.position + Vector2(3, 52), Vector2(r.size.x - 6, 14)), Color(1, 1, 1, 0.85), Color(0, 0, 0, 0), 3)
 		UIUtil.text(self, label, r.position + Vector2(3, 62), 8, INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 6)
 	UIUtil.tag(self, "⑤ 식힘대", RACK.position + Vector2(36, -2))
+
+	_draw_stock()
 
 	# 직원 이름 / 말풍선
 	UIUtil.tag(self, "사장", BOSS_FEET + Vector2(0, -74), 8)

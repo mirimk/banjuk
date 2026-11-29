@@ -15,7 +15,6 @@ const PROOF_SLOTS := 4
 const SHAPE_SLOTS := 2
 const OVEN_SLOTS := 3
 const RACK_SLOTS := 4
-const BATCH := 4              # 반죽 1판 = 빵 4개
 const START_MONEY := 5000
 const LAST_DAY := 7
 const SKIP_Q := 20            # 공정을 건너뛰면 품질 상한 (= F 등급)
@@ -23,14 +22,14 @@ const SKIP_Q := 20            # 공정을 건너뛰면 품질 상한 (= F 등급
 ## 공정 이름
 const STEP_NAMES := {"knead": "반죽", "proof": "발효", "shape": "성형", "proof2": "2차 발효", "bake": "굽기", "cool": "식히기"}
 
-## 빵 단계: 해금 날짜, 공정, 소모 체력/반죽 손상, 먹었을 때 회복 체력
+## 빵 단계: 해금 날짜, 공정, 소모 체력/반죽 손상, batch = 반죽 1판에서 나오는 빵 수
 const TIERS := {
 	1: {"name": "1단계", "unlock": 1, "steps": ["knead", "proof", "bake", "cool"],
-		"st_knead": 6, "dmg_knead": 1, "st_shape": 0, "dmg_shape": 0, "dmg_oven": 1},
+		"st_knead": 6, "dmg_knead": 1, "st_shape": 0, "dmg_shape": 0, "dmg_oven": 1, "batch": 10},
 	2: {"name": "2단계", "unlock": 3, "steps": ["knead", "proof", "shape", "bake", "cool"],
-		"st_knead": 8, "dmg_knead": 1, "st_shape": 3, "dmg_shape": 1, "dmg_oven": 1},
+		"st_knead": 8, "dmg_knead": 1, "st_shape": 3, "dmg_shape": 1, "dmg_oven": 1, "batch": 9},
 	3: {"name": "3단계", "unlock": 5, "steps": ["knead", "proof", "shape", "proof2", "bake", "cool"],
-		"st_knead": 10, "dmg_knead": 1, "st_shape": 4, "dmg_shape": 1, "dmg_oven": 2, "levain": true},
+		"st_knead": 10, "dmg_knead": 1, "st_shape": 4, "dmg_shape": 1, "dmg_oven": 2, "batch": 8, "levain": true},
 }
 
 ## knead: 반죽 미니게임 방식 (timing = 타이밍 누르기 / rub = 문질러 치대기)
@@ -53,6 +52,79 @@ const BREAD_ORDER := ["cream", "redbean", "choco", "soboro", "sausage", "croquet
 const STAFF_BREAD := {"name": "사장님 빵 (가게 재고)", "price": 3000}
 const EAT_WON_PER_ST := 125.0   # 빵값 125원당 체력 +1 (비싼 빵일수록 많이 회복)
 const EAT_ST_RANGE := Vector2i(10, 60)
+
+# ---------------------------------------------------------------- 기분 · 체력 연동
+const MOOD_PER_ST_LOSS := 0.3   # 일해서 체력이 1 줄면 기분 -0.3
+const MOOD_PER_ST_GAIN := 0.2   # 쉬거나 회복해서 체력이 1 오르면 기분 +0.2
+const MOOD_PER_EAT_ST := 0.4    # 빵을 먹어 오른 체력 1 당 기분 +0.4 (먹는 즐거움)
+
+# ---------------------------------------------------------------- 주문 · 요청사항
+## 하루 차수별 한 번에 주문하는 빵 개수의 가중치 [1개, 2개, 3개, 4개]
+const ORDER_SIZE := {1: [6, 4, 0, 0], 2: [5, 4, 1, 0], 3: [4, 4, 2, 0], 4: [3, 4, 2, 1], 5: [3, 3, 3, 1], 6: [2, 3, 3, 2], 7: [2, 3, 3, 2]}
+const EXTRA_PAT_PER_ITEM := 5.0   # 빵이 하나 늘 때마다 손님이 더 기다려 주는 시간(초)
+## 요청사항: 데우기(초), 자르기(조각 수). 포장은 모든 주문에 들어간다.
+const REQUESTS := [
+	{"id": "heat", "secs": 3, "text": "3초만 데워 주세요"},
+	{"id": "heat", "secs": 5, "text": "5초 데워 주세요"},
+	{"id": "heat", "secs": 8, "text": "8초 따뜻하게 데워 주세요"},
+	{"id": "cut", "pieces": 2, "text": "반으로 잘라 주세요"},
+	{"id": "cut", "pieces": 3, "text": "세 조각으로 잘라 주세요"},
+	{"id": "cut", "pieces": 4, "text": "네 조각으로 잘라 주세요"},
+]
+
+## 요청이 붙을 확률 (날짜별)
+static func request_chance(day: int) -> float:
+	return clampf(0.3 + (day - 1) * 0.07, 0.3, 0.7)
+
+
+# ---------------------------------------------------------------- 별점
+## 손님 별점(1~5)의 하루 평균에 따라 정산 때 매출에 곱하는 배율
+const STAR_MULT := [
+	{"min": 4.5, "m": 1.2}, {"min": 4.0, "m": 1.1}, {"min": 3.0, "m": 1.0}, {"min": 2.0, "m": 0.9}, {"min": 0.0, "m": 0.8},
+]
+const GRADE_STARS := {"S": 5.0, "A": 4.5, "B": 4.0, "C": 3.0, "F": 1.5}
+
+static func star_mult(avg: float) -> float:
+	for t in STAR_MULT:
+		if avg >= float(t.min):
+			return float(t.m)
+	return 0.8
+
+
+static func star_text(v: float) -> String:
+	var full := int(round(v))
+	return "★".repeat(full) + "☆".repeat(maxi(0, 5 - full))
+
+
+# ---------------------------------------------------------------- 르방 (발효종)
+## 검은 외투의 손님이 2일차에 주는 르방. 건넨 빵 종류로 르방 종류가, 빵 등급으로 처음 상태가 정해진다.
+const LEVAINS := {
+	"applemint": {"name": "애플민트 르방", "color": Color(0.62, 0.86, 0.62), "perk": "3단계 빵 반죽 손상 -1",
+		"desc": "상큼한 풀 내음. 손끝이 덜 끈적해진다."},
+	"makgeolli": {"name": "막걸리 르방", "color": Color(0.93, 0.90, 0.80), "perk": "3단계 빵 값 +15%",
+		"desc": "시큼달큰한 술 향. 깊은 맛이 난다."},
+	"yogurt": {"name": "요구르트 르방", "color": Color(0.98, 0.96, 0.92), "perk": "2차 발효 속도 +30%",
+		"desc": "새하얗고 부드럽다. 반죽이 빨리 부푼다."},
+	"cactus": {"name": "백년초 르방", "color": Color(0.88, 0.45, 0.68), "perk": "3단계 빵 별점 +0.5",
+		"desc": "분홍빛으로 물든 반죽. 손님들이 신기해한다."},
+}
+const LEVAIN_BY_BREAD := {"redbean": "applemint", "soboro": "makgeolli", "cream": "yogurt", "choco": "cactus"}
+const LEVAIN_BY_GRADE := {"S": 85, "A": 70, "B": 55, "C": 35, "F": 20}
+const LEVAIN_NO_BREAD := 15        # 빵을 받지 못하고 두고 간 르방의 상태
+const LEVAIN_DECAY := 5            # 하루가 지날 때마다 돌보지 않으면 줄어드는 상태
+const LEVAIN_ENDING := 70          # '나만의 빵' 에 필요한 르방 상태
+const LEVAIN_GRADES := [{"g": "S", "min": 90}, {"g": "A", "min": 70}, {"g": "B", "min": 50}, {"g": "C", "min": 30}, {"g": "D", "min": 0}]
+
+static func levain_grade(v: float) -> String:
+	for g in LEVAIN_GRADES:
+		if v >= float(g.min):
+			return g.g
+	return "D"
+
+
+# ---------------------------------------------------------------- 엔딩 조건
+const ENDING_STARS := 4.0
+const ENDING_MONEY := 1000000
 
 # ---------------------------------------------------------------- 손님 / 배달
 ## 빨리 건네면 팁: 손님 대기 게이지가 이만큼 이상 남아 있으면 빵값의 일정 비율을 팁으로
@@ -155,21 +227,41 @@ const STAFF_TALK := {
 	"crew": ["…적당히 해.", "오븐 너무 가까이 가지 마.", "난 3년 차야. 3년 동안… 아니야.", "반죽 숨소리 들려? …못 들었으면 됐어."],
 }
 
-# ---------------------------------------------------------------- 퇴근 후 보상 (임시)
+# ---------------------------------------------------------------- 퇴근 후 보상
+## unlock: 이 날 퇴근 후부터 고를 수 있음. art: 보상 그림 (reward_art.gd)
 const REWARDS := [
-	{"id": "sleep", "name": "푹 자기", "cost": 0, "st": 35, "dmg": -40, "mood": 0,
-		"desc": "체력 +35\n반죽 손상 -40",
+	{"id": "sleep", "name": "푹 자기", "unlock": 1, "cost": 0, "st": 35, "dmg": -30, "mood": 0, "art": "sleep",
+		"desc": "체력 +35\n반죽 손상 -30",
 		"msg": "포근한 이불 속에서 손끝의 반죽이 조금씩 떨어져 나갔다. 전부는 아니었다."},
-	{"id": "youtube", "name": "유튜브 보기", "cost": 0, "st": 45, "dmg": 0, "mood": 20,
-		"desc": "체력 +45 · 기분 +20\n(반죽 손상은 그대로)",
+	{"id": "youtube", "name": "유튜브 보기", "unlock": 1, "cost": 0, "st": 40, "dmg": 0, "mood": 20, "art": "youtube",
+		"desc": "체력 +40 · 기분 +20\n(반죽 손상은 그대로)",
 		"msg": "\"빵 굽는 영상 몰아보기\"… 왠지 남 일 같지 않다. 새벽 2시에야 잠들었다."},
-	{"id": "chicken", "name": "치킨 시켜먹기", "cost": 30000, "st": 60, "dmg": -20, "mood": 30,
+	{"id": "ramen", "name": "편의점 라면", "unlock": 2, "cost": 5000, "st": 45, "dmg": -10, "mood": 15, "art": "ramen",
+		"desc": "체력 +45 · 기분 +15\n반죽 손상 -10",
+		"msg": "후루룩. 밀가루 면도 결국 반죽이었지. 그래도 국물은 따뜻했다."},
+	{"id": "chicken", "name": "치킨 시켜먹기", "unlock": 3, "cost": 30000, "st": 60, "dmg": -20, "mood": 30, "art": "chicken",
 		"desc": "체력 +60 · 기분 +30\n반죽 손상 -20",
 		"msg": "바삭한 튀김옷… 문득 이것도 원래는 반죽이었다는 생각이 든다."},
-	{"id": "spa", "name": "반죽 보습 스파", "cost": 100000, "st": 70, "dmg": -60, "mood": 15,
+	{"id": "walk", "name": "한강 산책", "unlock": 3, "cost": 0, "st": 20, "dmg": -15, "mood": 35, "art": "walk",
+		"desc": "체력 +20 · 기분 +35\n반죽 손상 -15",
+		"msg": "밤바람에 손끝이 조금 단단해지는 기분. 강물 위로 달이 동그랗게 부풀어 있었다."},
+	{"id": "karaoke", "name": "코인 노래방", "unlock": 4, "cost": 10000, "st": 10, "dmg": 0, "mood": 50, "art": "karaoke",
+		"desc": "체력 +10 · 기분 +50\n(반죽 손상은 그대로)",
+		"msg": "목이 쉬도록 불렀다. 마지막 곡은 왠지 \"빵 굽는 소녀\"였다."},
+	{"id": "sauna", "name": "찜질방", "unlock": 5, "cost": 50000, "st": 55, "dmg": -40, "mood": 20, "art": "sauna",
+		"desc": "체력 +55 · 기분 +20\n반죽 손상 -40",
+		"msg": "양머리를 하고 맥반석 달걀을 깠다. 뜨끈한 방바닥 위에서 몸이 노릇하게 풀렸다."},
+	{"id": "spa", "name": "반죽 보습 스파", "unlock": 5, "cost": 100000, "st": 70, "dmg": -60, "mood": 15, "art": "spa",
 		"desc": "체력 +70 · 기분 +15\n반죽 손상 -60",
 		"msg": "촉촉한 스팀 속에서 들러붙은 반죽이 꽤 녹아내렸다. 하지만 손끝 한 마디는 끝내 말랑한 채였다."},
+	{"id": "massage", "name": "손 마사지", "unlock": 6, "cost": 70000, "st": 40, "dmg": -50, "mood": 25, "art": "massage",
+		"desc": "체력 +40 · 기분 +25\n반죽 손상 -50",
+		"msg": "마사지사가 손가락 마디마디를 꾹꾹 눌러 주었다. \"반죽을 많이 만지시나 봐요.\""},
 ]
+
+
+static func rewards_for(day: int) -> Array:
+	return REWARDS.filter(func(r: Dictionary) -> bool: return day >= int(r.unlock))
 
 
 static func tier_of(type: String) -> int:
@@ -193,13 +285,18 @@ static func max_tier(day: int) -> int:
 	return m
 
 
-## 손님 인내심 게이지 길이(초). 날이 갈수록 짧아진다.
+## 손님 인내심 게이지 길이(초, 빵 1개 주문 기준). 날이 갈수록 짧아진다. 빵이 늘면 EXTRA_PAT_PER_ITEM 씩 더.
 static func patience(day: int) -> float:
-	return maxf(9.0, 13.0 - (day - 1) * 0.6)
+	return maxf(10.0, 14.0 - (day - 1) * 0.6)
 
 
+## 손님 등장 간격(초). 한 손님이 여러 개를 사고 요청·포장까지 하므로 v0.3 보다 넉넉하다.
 static func spawn_interval(day: int) -> Vector2:
-	return Vector2(maxf(2.0, 3.5 - day * 0.2), maxf(3.5, 5.5 - day * 0.3))
+	return Vector2(maxf(4.0, 6.5 - day * 0.35), maxf(6.0, 9.5 - day * 0.45))
+
+
+static func batch_of(type: String) -> int:
+	return int(TIERS[tier_of(type)].batch)
 
 
 ## 영업 시간대 하나당 배달 주문 수

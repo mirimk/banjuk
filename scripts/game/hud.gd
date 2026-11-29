@@ -45,9 +45,16 @@ func _draw() -> void:
 	var lw := UIUtil.FONT.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x + 12.0
 	UIUtil.rounded(self, Rect2(344, 9, lw, 15), Color(1, 1, 1, 0.13), Color(0, 0, 0, 0), 5)
 	UIUtil.text(self, label, Vector2(350, 20), 9, Color(1.0, 0.97, 0.92))
-	UIUtil.text(self, "위치: " + loc, Vector2(440, 15), 9, Color(1.0, 0.97, 0.92, 0.8))
-	if S.flags.get("levain", false):
-		UIUtil.text(self, "르방 보유", Vector2(440, 27), 8, Color(0.85, 0.78, 1.0))
+	UIUtil.text(self, "위치: " + loc, Vector2(440, 13), 8, Color(1.0, 0.97, 0.92, 0.8))
+	var n := int(S.today.get("star_n", 0))
+	if n > 0:
+		UIUtil.text(self, "오늘 ★%.1f" % (float(S.today.star10) / 10.0 / n), Vector2(440, 23), 8, Color(1.0, 0.85, 0.35))
+	if S.get("levain") != null:
+		var lv: Dictionary = D.LEVAINS[S.levain.type]
+		var v := float(S.levain.v)
+		UIUtil.text(self, "르방 %s" % D.levain_grade(v), Vector2(440, 32), 7, lv.color.lightened(0.2))
+		draw_rect(Rect2(470, 27, 22, 3), Color(1, 1, 1, 0.18))
+		draw_rect(Rect2(470, 27, 22 * v / 100.0, 3), lv.color)
 	UIUtil.text(self, D.fmt_money(float(S.money)), Vector2(490, 21), 13, Color(1.0, 0.97, 0.92) if int(S.money) >= 0 else Color(1.0, 0.45, 0.4), HORIZONTAL_ALIGNMENT_RIGHT, 110)
 
 

@@ -26,7 +26,7 @@ func _wait(n: int) -> bool:
 
 
 func _next() -> void:
-	step += 1
+	step = 110 if step == 11 else step + 1
 	frame = 0
 
 
@@ -136,8 +136,11 @@ func _process(_d: float) -> bool:
 				for i in 3:
 					sc._spawn_customer()
 				var cust: Dictionary = s.customers[0]
-				cust.want = "baguette"
-				sc.give_bread("cream" if not sc._delivery_needs("cream") else "redbean")
+				cust.items = [{"type": "baguette", "got": null}, {"type": "cream", "got": null}, {"type": "sausage", "got": null}]
+				cust.req = sc.D.REQUESTS[1].duplicate()
+				cust.line = "여기 빵은 늘 따뜻하네요. 만드는 사람 마음이 따뜻해서 그런가?"
+				sc.give_bread("cream")
+				s.levain = {"type": "cactus", "v": 64.0}
 				_next()
 		10:
 			if _wait(20):
@@ -148,16 +151,48 @@ func _process(_d: float) -> bool:
 			if _wait(10):
 				_shot("08_eat")
 				gs.overlay._close_choice(-1)
+				sc.heat_panel.start("cream", 5, 60.0)
+				sc.heat_panel.press()
+				_next()
+		110:
+			if _wait(150):
+				_shot("08b_heat")
+				sc.heat_panel.hide()
+				sc.cut_panel.start("baguette", 4, 60.0)
+				var x: float = sc.cut_panel.guides[0]
+				sc.cut_panel.stroke(PackedVector2Array([Vector2(x + 3, 100), Vector2(x + 4, 160), Vector2(x + 5, 214)]))
+				_next()
+		111:
+			if _wait(10):
+				_shot("08c_cut")
+				sc.cut_panel.hide()
+				sc.pack_panel.start(["baguette", "cream", "sausage"], 60.0, false)
+				sc.pack_panel.pos[0] = null
+				sc.pack_panel.drag = 1
+				sc.pack_panel.pos[1] = Vector2(350, 150)
+				_next()
+		112:
+			if _wait(10):
+				_shot("08d_pack")
+				sc.pack_panel.hide()
+				gs.s.customers[0].state = "leaving"
+				gs.s.customers[0].say = "와, 완벽해요! 또 올게요!\n★★★★★  +18,700원 · 팁 2,800원"
+				gs.s.customers[0].lt = 9.0
+				gs.announce("15:00 오후 영업 시간!", "진행 중인 빵을 마무리하고 빵집으로 가세요", "time")
+				_next()
+		113:
+			if _wait(20):
+				_shot("08e_leave_announce")
 				gs.s.customers = []
 				gs.s.delivery = null
 				sc._spawn_secret()
 				_next()
-		12:
+		114:
 			if _wait(20):
 				_shot("09_secret")
 				gs.overlay.open_settings()
 				_next()
-		13:
+		115:
 			if _wait(10):
 				_shot("10_settings")
 				gs.overlay.close_settings()
@@ -167,27 +202,51 @@ func _process(_d: float) -> bool:
 				gs.s.phase_idx = 4
 				gs.change_scene("settle", "퇴근", "")
 				_next()
-		14:
+		116:
 			if sc and sc.name == "DayEnd" and _wait(20):
 				_shot("11_settle")
 				sc.call("_go_home")
 				_next()
-		15:
+		117:
 			if _wait(30):
 				_shot("12_home")
+				sc.call("_take_reward", "sleep")
+				_next()
+		118:
+			if _wait(30):
+				_shot("12b_reward_art")
+				gs.s.night = ""
+				gs.s.money = 200000
+				sc.call("_take_reward", "sauna")
+				_next()
+		119:
+			if _wait(30):
+				_shot("12c_reward_sauna")
 				gs.s.day = 7
 				gs.s.flags.merge({"escape": true, "kept_levain": true, "fed_levain": true, "promise": true}, true)
 				gs.s.peaks = [20, 25, 30, 35, 40, 38, 30]
+				gs.s.stars = [4.5, 4.4, 4.2, 4.1, 4.3, 4.0, 4.2]
+				gs.s.money = 1200000
+				gs.s.levain = {"type": "applemint", "v": 82.0}
 				gs.change_scene("ending", "…", "")
 				_next()
-		16:
+		120:
 			if sc and sc.name == "Ending" and _wait(20):
 				_shot("13_ending_own")
-				gs.s.flags.erase("escape")
+				gs.s.money = 300000   # 돈만 모자라고 별점·르방은 충족 → 통밀빵
+				gs.s.moods = [20, 25, 22, 28, 30, 18, 25]
 				gs.change_scene("ending", "…", "")
 				_next()
-		17:
+		121:
 			if sc and sc.name == "Ending" and _wait(20):
-				_shot("14_ending_stay")
+				_shot("14_ending_bread")
+				gs.s.flags.erase("escape")
+				gs.s.flags.stay = true
+				gs.s.stay_snap = {"st": 70.0, "dmg": 30.0, "mood": 80.0}
+				gs.change_scene("ending", "…", "")
+				_next()
+		122:
+			if sc and sc.name == "Ending" and _wait(20):
+				_shot("15_ending_loaf")
 				quit(0)
 	return false

@@ -62,7 +62,7 @@ func lock_reason(type: String) -> String:
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 640, 360), Color(0.08, 0.05, 0.02, 0.55))
 	UIUtil.rounded(self, PANEL, Color(1.0, 0.97, 0.92), Color(0.54, 0.35, 0.17), 10, 2)
-	UIUtil.text(self, "어떤 빵을 만들까요?  (반죽 1판 = %d개)" % D.BATCH, PANEL.position + Vector2(0, 22), 14, INK, HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
+	UIUtil.text(self, "어떤 빵을 만들까요?  (반죽 1판 = 1단계 %d · 2단계 %d · 3단계 %d개)" % [int(D.TIERS[1].batch), int(D.TIERS[2].batch), int(D.TIERS[3].batch)], PANEL.position + Vector2(0, 22), 14, INK, HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
 	UIUtil.text(self, "등급별 값  " + D.grade_price_text(), Vector2(PANEL.position.x + 12, PANEL.end.y - 12), 8, Color(0.54, 0.35, 0.17))
 	var mouse := get_local_mouse_position()
 	for tier in [1, 2, 3]:

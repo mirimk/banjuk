@@ -107,6 +107,38 @@ static func bread(ci: CanvasItem, type: String, center: Vector2, sc: float = 1.0
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
+## 식빵 한 덩이 (엔딩용). variant: blackrice / mugwort / milk / chestnut / pumpkin
+static func loaf(ci: CanvasItem, variant: String, col: Color, center: Vector2, sc: float = 1.0) -> void:
+	var w := 70.0 * sc
+	var h := 52.0 * sc
+	var top := center + Vector2(0, -h * 0.35)
+	var crust := col.darkened(0.35)
+	# 몸통 + 둥근 윗면 (봉긋한 두 봉우리)
+	ci.draw_rect(Rect2(center.x - w / 2, top.y, w, h * 0.85), crust)
+	ci.draw_rect(Rect2(center.x - w / 2 + 4 * sc, top.y + 4 * sc, w - 8 * sc, h * 0.85 - 8 * sc), col)
+	UIUtil.ellipse(ci, top + Vector2(-w * 0.22, 0), Vector2(w * 0.3, h * 0.28), crust)
+	UIUtil.ellipse(ci, top + Vector2(w * 0.22, 0), Vector2(w * 0.3, h * 0.28), crust)
+	UIUtil.ellipse(ci, top + Vector2(-w * 0.22, 3 * sc), Vector2(w * 0.26, h * 0.22), col)
+	UIUtil.ellipse(ci, top + Vector2(w * 0.22, 3 * sc), Vector2(w * 0.26, h * 0.22), col)
+	match variant:
+		"chestnut":
+			for p in [Vector2(-20, 18), Vector2(16, 24), Vector2(-4, 30), Vector2(22, 8), Vector2(-24, 34)]:
+				UIUtil.ellipse(ci, center + p * sc, Vector2(5, 4) * sc, Color(0.62, 0.36, 0.16))
+				UIUtil.ellipse(ci, center + p * sc + Vector2(-1, -1) * sc, Vector2(2, 1.5) * sc, Color(0.85, 0.60, 0.30))
+		"pumpkin":
+			for p in [Vector2(-18, 20), Vector2(14, 28), Vector2(20, 12)]:
+				ci.draw_rect(Rect2(center + p * sc, Vector2(6, 4) * sc), Color(0.35, 0.55, 0.25))
+		"mugwort":
+			for k in 4:
+				ci.draw_line(center + Vector2(-26 + k * 16, 14) * sc, center + Vector2(-20 + k * 16, 36) * sc, col.darkened(0.2), 1.5)
+		"blackrice":
+			for p in [Vector2(-20, 14), Vector2(10, 22), Vector2(-6, 34), Vector2(24, 32), Vector2(-26, 28), Vector2(2, 10)]:
+				ci.draw_rect(Rect2(center + p * sc, Vector2(3, 1.6) * sc), Color(0.15, 0.08, 0.15))
+		"milk":
+			for k in 3:
+				ci.draw_line(center + Vector2(-26, 14 + k * 9) * sc, center + Vector2(26, 14 + k * 9) * sc, Color(1, 1, 1, 0.6), 1.0)
+
+
 ## 반죽 덩어리 (아직 굽기 전). shaped 면 빵 모양을 따라간다.
 static func dough(ci: CanvasItem, type: String, center: Vector2, sc: float, rise: float, shaped: bool) -> void:
 	var col := Color(0.97, 0.91, 0.81)
