@@ -24,7 +24,7 @@ var _text_label: Label
 var _hint: Label
 var _portrait_box: Panel
 var _portrait: BreadCharacter
-var _choices: HBoxContainer
+var _choices: GridContainer
 var _has_choices := false
 var _shown := 0.0
 var _t := 0.0
@@ -64,9 +64,10 @@ func _ready() -> void:
 	_text_label.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	_panel.add_child(_text_label)
 
-	_choices = HBoxContainer.new()
+	_choices = GridContainer.new()
 	_choices.position = Vector2(98, 64)
-	_choices.add_theme_constant_override("separation", 8)
+	_choices.add_theme_constant_override("h_separation", 8)
+	_choices.add_theme_constant_override("v_separation", 4)
 	_panel.add_child(_choices)
 
 	_hint = UIUtil.label("▼ 클릭 / Space", 9, Color(0.95, 0.84, 0.62))
@@ -112,8 +113,17 @@ func say(line: Dictionary, damage: float = 0.0) -> int:
 	var choices: Array = line.get("choices", [])
 	_has_choices = not choices.is_empty()
 	_choices.visible = false
+	# 선택지가 3개 이상이면 2줄로 배치하고 대화창을 위로 키운다
+	var many := choices.size() > 2
+	_choices.columns = 2 if many else maxi(1, choices.size())
+	_panel.position.y = 212.0 if many else 256.0
+	_panel.size.y = 140.0 if many else 96.0
+	_choices.position.y = 70.0 if many else 64.0
+	_hint.position.y = _panel.size.y - 18.0
 	for i in choices.size():
-		var b := UIUtil.button(str(choices[i].get("t", "")), 12)
+		var b := UIUtil.button(str(choices[i].get("t", "")), 10 if many else 12)
+		if many:
+			b.custom_minimum_size = Vector2((598.0 - left - 8.0) / 2.0, 26)
 		b.pressed.connect(func() -> void: _finish(i))
 		_choices.add_child(b)
 

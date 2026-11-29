@@ -12,7 +12,7 @@ const SHELF := Rect2(10, 42, 292, 248)
 const ROW_H := 74.0
 const COUNTER := Rect2(310, 236, 330, 90)
 const AT_FEET := Vector2(418, 262)
-const BUBBLE := Rect2(310, 36, 222, 84)
+const BUBBLE := Rect2(310, 36, 224, 120)   # 카운터 손님 말풍선: 위치·크기 고정
 const SLIP := Rect2(538, 36, 98, 182)
 const RIDER_PROFILE := {"skin": Color(0.90, 0.72, 0.56), "hair": Color(0.1, 0.08, 0.06), "style": "short", "h": 1.0, "cloth": Color(0.20, 0.55, 0.75), "acc": "helmet"}
 
@@ -116,22 +116,19 @@ func _draw() -> void:
 
 	_draw_shelf()
 
-	# 손님 (줄 선 순서대로, 맨 앞이 카운터)
+	# 손님: 맨 앞(카운터) 손님은 인사하고 떠날 때까지 같은 자리에 있고, 나머지는 줄을 선다
 	var act := _active()
-	for i in range(mini(act.size(), 4) - 1, -1, -1):
-		var c: Dictionary = act[i]
-		var feet := AT_FEET if i == 0 else Vector2(486 + (i - 1) * 30, 248)
-		var sc := 2.4 if i == 0 else 1.5
-		_draw_customer(c, feet, sc, 1.0 if i == 0 else 0.92)
+	var front = S.customers[0] if not S.customers.is_empty() else null
+	var queue: Array = act.filter(func(c: Dictionary) -> bool: return c != front)
+	for i in range(mini(queue.size(), 3) - 1, -1, -1):
+		_draw_customer(queue[i], Vector2(486 + i * 30, 248), 1.5, 0.92)
+	if front != null:
+		var a := 1.0 if front.state != "leaving" else clampf(float(front.lt) / 0.5, 0.35, 1.0)
+		_draw_customer(front, AT_FEET, 2.4, a)
 	# 문 앞의 배달 라이더
-	if S.delivery != null and S.delivery.state == "wait":
+	if S.delivery != null and S.delivery.state != "leaving":
 		Art.person(self, Vector2(612, 246), RIDER_PROFILE, 1.5, 1.0)
 		UIUtil.rounded(self, Rect2(618, 210, 16, 14), Color(0.20, 0.55, 0.75), Color(0.1, 0.3, 0.45), 2, 1)
-	var leaving: Array = S.customers.filter(func(c: Dictionary) -> bool: return c.state == "leaving")
-	if not leaving.is_empty():
-		var lc: Dictionary = leaving[leaving.size() - 1]
-		_draw_customer(lc, Vector2(584, 248), 1.5, 0.45)
-		_say_bubble(lc.say, Vector2(626, 214))
 
 	# 카운터
 	draw_rect(COUNTER, Color(0.60, 0.39, 0.22))
@@ -143,10 +140,10 @@ func _draw() -> void:
 		UIUtil.rounded(self, Rect2(370, 150, 120, 30), Color(1.0, 0.95, 0.87), Color(0.48, 0.29, 0.14), 6, 2)
 		UIUtil.text(self, "영업 종료", Vector2(370, 171), 15, Color(0.48, 0.29, 0.14), HORIZONTAL_ALIGNMENT_CENTER, 120)
 
-	# 카운터 손님 말풍선
-	if not act.is_empty():
-		_draw_bubble(act[0])
-	sorry_btn.visible = not act.is_empty()
+	# 카운터 손님 말풍선 (고정 위치)
+	if front != null:
+		_draw_bubble(front)
+	sorry_btn.visible = front != null and front.state == "wait"
 	_draw_delivery()
 
 
@@ -164,10 +161,10 @@ func _draw_shelf() -> void:
 			if unlocked and n > 0:
 				UIUtil.rounded(self, r.grow(-2), Color(1, 1, 1, 0.16), Color(0, 0, 0, 0), 5)
 			Art.bread(self, t, center, 2.0, Color(0, 0, 0, 0), 1.0 if (unlocked and n > 0) else 0.3)
-			var label: String = D.BREADS[t].name
-			if unlocked and n > 0:
-				label += " " + D.fmt_money(float(D.sale_price(t, best_grade(t))))
-			UIUtil.text(self, label, r.position + Vector2(0, r.size.y - 8), 8, Color(1.0, 0.97, 0.92, 1.0 if unlocked else 0.5), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			var has := unlocked and n > 0
+			UIUtil.text(self, D.BREADS[t].name, r.position + Vector2(0, r.size.y - (15 if has else 8)), 8, Color(1.0, 0.97, 0.92, 1.0 if unlocked else 0.5), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			if has:
+				UIUtil.text(self, D.fmt_money(float(D.sale_price(t, best_grade(t)))), r.position + Vector2(0, r.size.y - 5), 7, Color(1.0, 0.86, 0.45), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 			if not unlocked:
 				continue
 			if n > 0:
@@ -194,40 +191,65 @@ func _draw_customer(c: Dictionary, feet: Vector2, sc: float, alpha: float) -> vo
 		Art.person(self, feet, D.PROFILES[int(c.p)], sc, alpha)
 
 
-func _say_bubble(text: String, right_anchor: Vector2) -> void:
-	var w := minf(260.0, UIUtil.FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 16.0)
-	UIUtil.rounded(self, Rect2(right_anchor - Vector2(w, 0), Vector2(w, 20)), Color.WHITE, Color(0.6, 0.5, 0.4), 6, 1)
-	UIUtil.text(self, text, right_anchor + Vector2(8 - w, 14), 10, Color(0.2, 0.15, 0.1), HORIZONTAL_ALIGNMENT_LEFT, w - 12)
-
-
 func _draw_bubble(c: Dictionary) -> void:
 	var secret: bool = c.get("secret", false)
 	var r := BUBBLE
 	var bg := Color(0.18, 0.14, 0.25) if secret else Color.WHITE
-	var fg := Color(0.91, 0.86, 1.0) if secret else Color(0.23, 0.16, 0.10)
-	UIUtil.rounded(self, r, bg, Color(0.6, 0.5, 0.4) if not secret else Color(0.49, 0.36, 0.77), 8, 1)
-	draw_colored_polygon(PackedVector2Array([Vector2(400, r.end.y - 1), Vector2(416, r.end.y - 1), Vector2(410, r.end.y + 10)]), bg)
+	var fg := Color(0.91, 0.86, 1.0) if secret else Color(0.20, 0.13, 0.08)
+	var border := Color(0.49, 0.36, 0.77) if secret else Color(0.55, 0.42, 0.30)
+	UIUtil.rounded(self, r, bg, border, 9, 2)
+	draw_colored_polygon(PackedVector2Array([Vector2(400, r.end.y - 1), Vector2(418, r.end.y - 1), Vector2(410, r.end.y + 10)]), bg)
 	var pr: Dictionary = D.SECRET if secret else D.PROFILES[int(c.p)]
-	UIUtil.text(self, pr.name, r.position + Vector2(10, 15), 11, fg)
-	var nw := UIUtil.FONT.get_string_size(pr.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-	UIUtil.text(self, pr.desc, r.position + Vector2(16 + nw, 15), 8, Color(fg, 0.6))
-	UIUtil.text_wrap(self, "\"%s\"" % c.line, r.position + Vector2(10, 30), r.size.x - 20, 9, Color(fg, 0.75), 2)
-	var req: String = c.get("req", "")
-	if not secret:
-		req = "%s 하나 주세요." % D.BREADS[c.want].name
-		if count(c.want) == 0:
-			req += " (없음)"
-	UIUtil.text(self, req, r.position + Vector2(10, 62), 11, fg)
+	UIUtil.text(self, pr.name, r.position + Vector2(10, 15), 10, Color(fg, 0.85))
+	var nw := UIUtil.FONT.get_string_size(pr.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+	UIUtil.text(self, pr.desc, r.position + Vector2(16 + nw, 15), 8, Color(fg, 0.55))
+	# 떠나는 중: 같은 말풍선 안에 받은 뒤의 멘트를 크게
+	if c.state == "leaving":
+		var lines: PackedStringArray = str(c.say).split("\n")
+		UIUtil.text_wrap(self, lines[0], r.position + Vector2(12, 46), r.size.x - 24, 13, fg, 3)
+		if lines.size() > 1:
+			UIUtil.text(self, lines[1], r.position + Vector2(0, r.size.y - 14), 12, Color(0.80, 0.55, 0.05) if not secret else Color(0.85, 0.75, 1.0), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		return
+	# 손님이 건네는 말 (크고 선명하게). 잘못 건넸을 때는 그 자리에 빨간 글씨로.
 	if c.get("say2", "") != "":
-		UIUtil.rounded(self, Rect2(r.position + Vector2(0, r.size.y + 12), Vector2(r.size.x, 18)), Color(1.0, 0.92, 0.90), Color(0.85, 0.2, 0.15), 5, 1)
-		UIUtil.text(self, c.say2, r.position + Vector2(8, r.size.y + 25), 9, Color(0.75, 0.15, 0.1), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 16)
+		UIUtil.text_wrap(self, c.say2, r.position + Vector2(12, 34), r.size.x - 24, 11, Color(0.80, 0.12, 0.08), 2)
+	else:
+		UIUtil.text_wrap(self, "\"%s\"" % c.line, r.position + Vector2(12, 34), r.size.x - 24, 11, fg, 2)
+	if secret:
+		UIUtil.text(self, str(c.get("ask", "")), r.position + Vector2(12, 78), 9, Color(fg, 0.75))
+		UIUtil.text(self, "진열대에서 아무 빵이나 건네세요", r.position + Vector2(12, 92), 8, Color(fg, 0.55))
+	else:
+		_draw_order(c, Rect2(r.position + Vector2(8, 60), Vector2(r.size.x - 16, 28)))
+		var req: Dictionary = c.get("req", {})
+		var tag := "요청: %s · 포장" % req.text if req.has("text") else "요청 없음 · 포장"
+		UIUtil.text(self, tag, r.position + Vector2(12, 100), 8, Color(0.62, 0.32, 0.10) if req.has("text") else Color(fg, 0.5))
+	if c.state == "service":
+		UIUtil.text(self, "준비 중…", r.position + Vector2(0, r.size.y - 6), 8, Color(0.3, 0.55, 0.3), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		return
 	var pat := clampf(float(c.pat), 0.0, 1.0)
-	var pw := (r.size.x - 20) * pat
-	draw_rect(Rect2(r.position + Vector2(10, 72), Vector2(r.size.x - 20, 5)), Color(0.9, 0.9, 0.9))
+	var bar := Rect2(r.position + Vector2(10, r.size.y - 12), Vector2(r.size.x - 20, 5))
+	draw_rect(bar, Color(0.9, 0.9, 0.9))
 	var pc := Color(0.9, 0.3, 0.2).lerp(Color(0.2, 0.75, 0.4), pat)
 	if pat < 0.3 and fmod(_t, 0.4) < 0.2:
 		pc = Color(1.0, 0.15, 0.1)
-	draw_rect(Rect2(r.position + Vector2(10, 72), Vector2(pw, 5)), pc)
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * pat, bar.size.y)), pc)
+
+
+## 주문 목록: 빵 그림 + 이름 (작게), 담은 빵은 체크
+func _draw_order(c: Dictionary, r: Rect2) -> void:
+	var items: Array = c.items
+	var w := r.size.x / maxf(1.0, items.size())
+	for i in items.size():
+		var it: Dictionary = items[i]
+		var cell := Rect2(r.position.x + i * w, r.position.y, w - 3, r.size.y)
+		var got: bool = it.got != null
+		var none: bool = not got and count(it.type) == 0
+		UIUtil.rounded(self, cell, Color(0.93, 0.97, 0.92) if got else (Color(1.0, 0.93, 0.92) if none else Color(0.98, 0.95, 0.90)), Color(0.80, 0.72, 0.62), 4, 1)
+		Art.bread(self, it.type, cell.position + Vector2(12, 14), 0.75, Color(0, 0, 0, 0), 0.5 if got else 1.0)
+		UIUtil.text(self, D.BREADS[it.type].name, cell.position + Vector2(22, 12), 8, Color(0.35, 0.28, 0.2) if not got else Color(0.5, 0.5, 0.5))
+		var sub := "담음" if got else ("품절" if none else "")
+		if sub != "":
+			UIUtil.text(self, sub, cell.position + Vector2(22, 23), 7, Color(0.25, 0.6, 0.3) if got else Color(0.8, 0.2, 0.15))
 
 
 func _draw_delivery() -> void:

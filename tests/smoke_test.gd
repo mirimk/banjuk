@@ -1,19 +1,21 @@
 extends SceneTree
 ## 자동 스모크 테스트: 타이틀 → 1일차 … 7일차 → 엔딩까지 자동으로 플레이.
-## 도중에 저장 → 불러오기, 공정 생략(F 등급), 빵 잘못 주기, 빵 먹기, 배달, 성형·2차 발효를 모두 한 번 이상 거친다.
+## 도중에 저장 → 불러오기, 공정 생략(F 등급), 빵 잘못 주기, 빵 먹기, 배달, 성형·2차 발효,
+## 여러 개 주문, 데우기·자르기·포장 미니게임, 검은 외투 손님의 르방을 모두 한 번 이상 거친다.
 ## 실행: godot --headless --fixed-fps 60 --path . -s res://tests/smoke_test.gd [-- 선택지번호]
-##   선택지번호 0(기본) = 첫 번째 선택지만 고름 → '나만의 빵' 엔딩 경로, 1 = 두 번째 선택지 → '명부' 엔딩 경로
+##   선택지번호 0(기본) = 첫 번째 선택지만 고름 → '나만의 빵' 엔딩 경로, 1 = 두 번째 선택지 → '명부(식빵)' 엔딩 경로
 
 var frame := 0
 var started := false
 var save_tested := false
 var log_phase := -1
 var choice := 0
-var stats := {"tier": {1: 0, 2: 0, 3: 0}, "skipF": 0, "wrong": 0, "eaten": 0, "deliv": 0, "shaped": 0, "proof2": 0, "rub": 0}
+var stats := {"tier": {1: 0, 2: 0, 3: 0}, "skipF": 0, "wrong": 0, "eaten": 0, "deliv": 0, "shaped": 0, "proof2": 0, "rub": 0,
+	"heat": 0, "cut": 0, "pack": 0, "multi": 0, "orders": 0, "soldout": 0, "sold": 0}
 var did_wrong := false
 var did_skip := false
 var did_hot := false
-var kneads := {}   # 날짜별 반죽 횟수 (선택지 0 경로는 하루 11판까지만 = 적당히 일하기)
+var kneads := {}   # 날짜별 반죽 횟수 (선택지 0 경로는 하루 13판까지만 = 무리하지 않고 꾸준히)
 
 
 func _initialize() -> void:
@@ -52,18 +54,28 @@ func _process(_delta: float) -> bool:
 					stats.wrong += int(t.wrong)
 					stats.eaten += int(t.eaten)
 					stats.deliv += int(t.deliv)
+					stats.orders += int(t.orders)
+					stats.soldout += int(t.soldout)
+					stats.sold += int(t.sold)
 					if int(stats.skipF) == 0:
 						did_skip = false   # 생략한 반죽이 시간대 끝에 버려졌으면 다음 날 다시 시도
 					print("SMOKE: day %d settle %s stamina=%d damage=%d" % [int(gs.s.day), JSON.stringify(t), int(gs.s.stamina), int(gs.s.damage)])
-					if int(gs.s.day) == 2 and not gs.s.flags.get("levain", false):
+					if int(gs.s.day) == 2 and gs.s.get("levain") == null:
 						_fail("day 2 ended without levain")
 						return false
+					if int(gs.s.day) == 2:
+						print("SMOKE: levain ", JSON.stringify(gs.s.levain))
 					scene.call("_go_home")
 				elif gs.s.night == "":
-					# 선택지 0 경로는 반죽 손상을 관리하는 플레이(스파·푹 자기), 1 경로는 유튜브만 보는 플레이
+					# 선택지 0 경로: 돈을 모으며 무료 보상(푹 자기/산책/유튜브)으로 몸과 마음을 관리 · 1 경로: 유튜브만
 					var pick := "youtube"
 					if choice == 0:
-						pick = "spa" if int(gs.s.money) >= 100000 else ("youtube" if float(gs.s.mood) < 45.0 else "sleep")
+						if float(gs.s.damage) >= 45.0:
+							pick = "sleep"
+						elif float(gs.s.mood) < 50.0:
+							pick = "walk" if int(gs.s.day) >= 3 else "youtube"
+						else:
+							pick = "sleep"
 					scene.call("_take_reward", pick)
 				else:
 					gs.next_day()
@@ -75,7 +87,9 @@ func _process(_delta: float) -> bool:
 
 func _finish(gs: Node) -> void:
 	var s: Dictionary = gs.s
-	var ending: String = load("res://scripts/main/ending.gd").pick_ending(s)
+	var Ending = load("res://scripts/main/ending.gd")
+	var e: Array = Ending.pick_ending(s)
+	var ending: String = "%s:%s" % [e[0], e[1]]
 	print("SMOKE: stats ", JSON.stringify(stats))
 	var problems := []
 	if int(s.day) != 7:
@@ -83,18 +97,20 @@ func _finish(gs: Node) -> void:
 	for t in [1, 2, 3]:
 		if int(stats.tier[t]) == 0:
 			problems.append("no tier %d bread baked" % t)
-	for k in ["skipF", "wrong", "eaten", "deliv", "shaped", "proof2", "rub"]:
+	for k in ["skipF", "wrong", "eaten", "deliv", "shaped", "proof2", "rub", "heat", "cut", "pack", "multi"]:
 		if int(stats[k]) == 0:
 			problems.append("never exercised: " + k)
-	if choice == 0 and ending != "own":
+	print("SMOKE: ending inputs stars=%.2f %s money=%d levain=%s mood=%.1f dmg=%.1f last_st=%.1f" % [
+		Ending.avg_stars(s), JSON.stringify(s.stars), int(s.money), JSON.stringify(s.levain), Ending.avg_mood(s), Ending.avg_damage(s), Ending.last_stamina(s)])
+	if choice == 0 and e[0] != "own":
 		problems.append("choice 0 route expected 'own' ending, got " + ending)
-	if choice == 1 and ending != "stay":
-		problems.append("choice 1 route expected 'stay' ending, got " + ending)
+	if choice == 1 and e[0] != "loaf":
+		problems.append("choice 1 route expected 'loaf' ending, got " + ending)
 	if not problems.is_empty():
 		_fail(", ".join(problems))
 		return
 	print("SMOKE OK: ending=%s day=%d money=%d total=%d stamina=%d damage=%d peaks=%s flags=%s" % [
-		ending, int(s.day), int(s.money), int(s.total), int(s.stamina), int(s.damage), JSON.stringify(s.peaks), JSON.stringify(s.flags)])
+		ending, int(s.day), int(s.money), int(s.total), int(s.stamina), int(s.damage), JSON.stringify(s.peaks), JSON.stringify(s.flags.keys())])
 	quit(0)
 
 
@@ -136,6 +152,25 @@ func _drive_game(g: Node, gs: Node) -> void:
 		if frame % 10 == 0 and not g.shaper.done:
 			g.shaper.debug_trace_all()
 			stats.shaped += 1
+		return
+
+	# 요청사항 · 포장 미니게임
+	if g.heat_panel.visible:
+		if frame % 10 == 0 and not g.heat_panel.done:
+			stats.heat += 1
+			g.heat_panel.debug_complete(g.heat_panel.target)
+		return
+	if g.cut_panel.visible:
+		if frame % 10 == 0 and not g.cut_panel.done:
+			stats.cut += 1
+			g.cut_panel.debug_cut_all()
+		return
+	if g.pack_panel.visible:
+		if frame % 10 == 0 and not g.pack_panel.done:
+			stats.pack += 1
+			if g.pack_panel.types.size() > 1:
+				stats.multi += 1
+			g.pack_panel.debug_complete()
 		return
 
 	# 체력이 떨어지면 빵 먹기
@@ -206,7 +241,7 @@ func _drive_kitchen(g: Node, s: Dictionary) -> void:
 	if s.time_up:
 		return
 	var dk := int(kneads.get(int(s.day), 0))
-	if choice == 0 and dk >= 11:
+	if choice == 0 and dk >= 13:
 		return
 	if s.proofer.has(null) and frame % 30 == 0:
 		kneads[int(s.day)] = dk + 1
@@ -224,31 +259,38 @@ func _drive_kitchen(g: Node, s: Dictionary) -> void:
 
 func _drive_bakery(g: Node, s: Dictionary) -> void:
 	var c = g.counter_customer()
-	# 배달 주문 우선 처리
+	var want: Array = [] if c == null or c.get("secret", false) else g.remaining(c)
+	# 배달 주문 (카운터 손님이 찾지 않는 빵부터)
 	if s.delivery != null and s.delivery.state == "wait":
 		for it in s.delivery.items:
-			if it.got == null and g.shelf_pick(it.type) >= 0 and (c == null or c.get("secret", false) or c.want != it.type):
+			if it.got == null and g.shelf_pick(it.type) >= 0 and not want.has(it.type):
 				g.give_bread(it.type)
 				return
 	if c == null:
 		return
 	if c.get("secret", false):
-		if not s.shelf.is_empty():
-			g.give_bread(s.shelf[0].type)
-		else:
+		# 검은 외투의 손님에게는 가장 좋은 등급의 빵을 건넨다 (좋은 르방을 받으려고)
+		if s.shelf.is_empty():
 			g.sorry()
+			return
+		var best: Dictionary = s.shelf[0]
+		for b in s.shelf:
+			if int(b.q) > int(best.q):
+				best = b
+		g.give_bread(best.type)
 		return
 	# 한 번은 일부러 다른 빵을 건네 패널티 확인
 	if not did_wrong:
 		for b in s.shelf:
-			if b.type != c.want and not g._delivery_needs(b.type):
+			if not want.has(b.type) and not g._delivery_needs(b.type):
 				did_wrong = true
 				var before := int(s.today.wrong)
 				g.give_bread(b.type)
 				if int(s.today.wrong) != before + 1:
 					_fail("wrong bread penalty not applied")
 				return
-	if g.shelf_pick(c.want) >= 0:
-		g.give_bread(c.want)
-	else:
-		g.sorry()
+	for t in want:
+		if g.shelf_pick(t) < 0:
+			g.sorry()   # 하나라도 품절이면 사과
+			return
+	g.give_bread(want[0])

@@ -50,7 +50,7 @@ func _ready() -> void:
 	quit_btn.pressed.connect(func() -> void: get_tree().quit())
 	box.add_child(quit_btn)
 
-	var hint := UIUtil.label("마우스 클릭 · Space/Enter 결정 · Esc 설정        프로토타입 v0.3 · 7일차까지 (임시 그래픽)", 9, Color(0.55, 0.45, 0.38))
+	var hint := UIUtil.label("마우스 클릭 · Space/Enter 결정 · Esc 설정        프로토타입 v0.4 · 7일차까지 (임시 그래픽)", 9, Color(0.55, 0.45, 0.38))
 	hint.position = Vector2(0, 336)
 	hint.size = Vector2(640, 16)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

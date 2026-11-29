@@ -6,6 +6,7 @@ const D = preload("res://scripts/systems/game_data.gd")
 const UIUtil = preload("res://scripts/systems/ui_util.gd")
 const Hud = preload("res://scripts/game/hud.gd")
 const BreadCharacter = preload("res://scripts/characters/bread_character.gd")
+const RewardArt = preload("res://scripts/main/reward_art.gd")
 
 var S: Dictionary
 var _content: Control
@@ -45,8 +46,8 @@ func _build_settle() -> void:
 	var sb := UIUtil.panel_style(Color(1.0, 0.99, 0.97), Color(0.8, 0.75, 0.68), 1)
 	sb.set_content_margin_all(12)
 	panel.add_theme_stylebox_override("panel", sb)
-	panel.position = Vector2(190, 38)
-	panel.custom_minimum_size = Vector2(260, 0)
+	panel.position = Vector2(180, 36)
+	panel.custom_minimum_size = Vector2(280, 0)
 	_content.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 1)
@@ -69,17 +70,22 @@ func _build_settle() -> void:
 	_row(box, "팁 (빨리 건넨 손님 %d명)" % int(t.get("fast_tips", 0)), D.fmt_money(float(t.tips)))
 	box.add_child(HSeparator.new())
 	_row(box, "오늘 매출", D.fmt_money(float(t.revenue)))
+	var n := int(t.get("star_n", 0))
+	var avg := float(t.star10) / 10.0 / n if n > 0 else 3.0
+	var mult := D.star_mult(avg)
+	var star_row := "손님 별점 %s %.1f (%d명) · ×%s" % [D.star_text(avg), avg, n, str(mult)]
+	_row(box, star_row, ("+" if int(t.star_bonus) >= 0 else "") + D.fmt_money(float(t.star_bonus)), 10,
+		Color(0.70, 0.48, 0.02) if int(t.star_bonus) >= 0 else Color(0.75, 0.2, 0.15))
 	if int(t.eaten) > 0:
 		_row(box, "먹은 빵 %d개 (일급에서 차감)" % int(t.eaten), "-" + D.fmt_money(float(t.eat_cost)))
 	if int(t.get("soldout", 0)) > 0:
 		_row(box, "품절 패널티 %d명 (일급에서 차감)" % int(t.soldout), "-" + D.fmt_money(float(t.soldout_cost)))
 	if int(t.get("late", 0)) > 0:
 		_row(box, "늦어서 떠난 손님 %d명 (일급에서 차감)" % int(t.late), "-" + D.fmt_money(float(t.late_cost)))
-	_row(box, "오늘 일급", D.fmt_money(float(int(t.revenue) - int(t.eat_cost) - int(t.get("soldout_cost", 0)) - int(t.get("late_cost", 0)))), 14)
+	_row(box, "오늘 일급", D.fmt_money(float(int(t.revenue) + int(t.star_bonus) - int(t.eat_cost) - int(t.get("soldout_cost", 0)) - int(t.get("late_cost", 0)))), 14)
 	_row(box, "현재 소지금", D.fmt_money(float(S.money)))
-	if S.flags.get("levain_door", false) and int(S.day) == 2:
-		var note := UIUtil.label("퇴근길, 가게 문 앞에 작은 유리병이 놓여 있었다.
-「르방(발효종)」을 얻었다.", 9, Color(0.42, 0.30, 0.55))
+	if S.flags.get("levain_door", false) and int(S.day) == 2 and S.get("levain") != null:
+		var note := UIUtil.label("퇴근길, 가게 문 앞에 작은 유리병이 놓여 있었다.\n「%s」(상태 %s)를 얻었다." % [D.LEVAINS[S.levain.type].name, D.levain_grade(float(S.levain.v))], 9, Color(0.42, 0.30, 0.55))
 		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(note)
 	var btn := UIUtil.button("집으로", 13)
@@ -88,12 +94,12 @@ func _build_settle() -> void:
 	btn.grab_focus()
 
 
-func _row(box: VBoxContainer, k: String, v: String, size: int = 10) -> void:
+func _row(box: VBoxContainer, k: String, v: String, size: int = 10, col: Color = Color(0.23, 0.16, 0.10)) -> void:
 	var row := HBoxContainer.new()
-	var a := UIUtil.label(k, size, Color(0.23, 0.16, 0.10))
+	var a := UIUtil.label(k, size, col)
 	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(a)
-	row.add_child(UIUtil.label(v, size, Color(0.23, 0.16, 0.10)))
+	row.add_child(UIUtil.label(v, size, col))
 	box.add_child(row)
 
 
@@ -115,8 +121,8 @@ func _build_home() -> void:
 	sb.set_corner_radius_all(10)
 	sb.set_content_margin_all(12)
 	panel.add_theme_stylebox_override("panel", sb)
-	panel.position = Vector2(84, 52)
-	panel.custom_minimum_size = Vector2(472, 0)
+	panel.position = Vector2(70, 40)
+	panel.custom_minimum_size = Vector2(500, 0)
 	_content.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
@@ -125,13 +131,20 @@ func _build_home() -> void:
 
 	if S.night == "":
 		box.add_child(UIUtil.label("%d일차 밤 · 오늘 번 돈으로 무엇을 할까?" % int(S.day), 15, ink))
-		box.add_child(UIUtil.label("하나만 고를 수 있어요. (보상 상세는 기획 확정 후 조정 예정)", 9, Color(0.42, 0.31, 0.25)))
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
+		var rewards := D.rewards_for(int(S.day))
+		var nxt := D.REWARDS.filter(func(r: Dictionary) -> bool: return int(r.unlock) == int(S.day) + 1)
+		var hint := "하나만 고를 수 있어요. 날이 갈수록 할 수 있는 일이 늘어나요."
+		if int(S.day) < D.LAST_DAY and not nxt.is_empty():
+			hint += " (내일 추가: %s)" % ", ".join(nxt.map(func(r: Dictionary) -> String: return r.name))
+		box.add_child(UIUtil.label(hint, 9, Color(0.42, 0.31, 0.25)))
+		var row := GridContainer.new()
+		row.columns = 3
+		row.add_theme_constant_override("h_separation", 6)
+		row.add_theme_constant_override("v_separation", 6)
 		box.add_child(row)
-		for r in D.REWARDS:
-			var b := UIUtil.button("%s\n%s\n\n%s" % [r.name, "무료" if int(r.cost) == 0 else D.fmt_money(float(r.cost)), r.desc], 10)
-			b.custom_minimum_size = Vector2(110, 96)
+		for r in rewards:
+			var b := UIUtil.button("%s · %s\n%s" % [r.name, "무료" if int(r.cost) == 0 else D.fmt_money(float(r.cost)), r.desc], 9)
+			b.custom_minimum_size = Vector2(160, 60 if rewards.size() > 6 else 72)
 			b.disabled = int(r.cost) > 0 and int(S.money) < int(r.cost)   # 무료 보상은 빚이 있어도 고를 수 있다
 			b.pressed.connect(_take_reward.bind(r.id))
 			row.add_child(b)
@@ -140,9 +153,14 @@ func _build_home() -> void:
 		var title := UIUtil.label(r.name, 18, ink)
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(title)
+		var art := RewardArt.new()
+		art.art = str(r.get("art", r.id))
+		art.damage = float(S.damage)
+		art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(art)
 		var msg := UIUtil.label(r.msg, 12, ink)
 		msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		msg.custom_minimum_size = Vector2(440, 0)
+		msg.custom_minimum_size = Vector2(470, 0)
 		msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(msg)
 		var label := "잠들기 → 이야기 마무리" if int(S.day) >= D.LAST_DAY else "잠들기 → %d일차 출근" % (int(S.day) + 1)

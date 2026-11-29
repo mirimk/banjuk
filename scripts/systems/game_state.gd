@@ -7,7 +7,7 @@ const D = preload("res://scripts/systems/game_data.gd")
 const OverlayUI = preload("res://scripts/systems/overlay_ui.gd")
 
 const SAVE_PATH := "user://save.json"
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
 const STORY_PATH := "res://data/dialogues/story.json"
 const SCENES := {
 	"title": "res://scenes/main/title.tscn",
@@ -40,7 +40,9 @@ func new_state() -> Dictionary:
 		"v": SAVE_VERSION, "day": 1, "screen": "game",
 		"money": D.START_MONEY, "stamina": 100.0, "damage": 0.0, "mood": 60.0,
 		"total": 0, "flags": {}, "affinity": {"boss": 0, "crew": 0}, "story": null, "cid": 0,
-		"peaks": [], "moods": [],
+		"peaks": [], "moods": [], "stars": [],
+		"levain": null,      # {"type": "applemint", "v": 0~100}  검은 외투의 손님에게 받은 르방
+		"stay_snap": null,   # 7일차에 명부에 이름을 올릴 때의 {체력, 반죽 손상, 기분}
 	}
 	st.merge(day_reset(), true)
 	return st
@@ -54,7 +56,8 @@ func day_reset() -> Dictionary:
 		"customers": [], "spawn_timer": 3.0, "secret_done": false, "last_profile": -1, "night": "",
 		"delivery": null, "deliv_left": 0, "deliv_timer": 0.0,
 		"today": {"made": 0, "sold": 0, "revenue": 0, "tips": 0, "missed": 0, "lost": 0, "discarded": 0,
-			"wrong": 0, "fast_tips": 0, "soldout": 0, "soldout_cost": 0, "late": 0, "late_cost": 0, "eaten": 0, "eat_cost": 0, "deliv": 0, "deliv_rev": 0, "deliv_fee": 0, "deliv_fail": 0},
+			"wrong": 0, "fast_tips": 0, "soldout": 0, "soldout_cost": 0, "late": 0, "late_cost": 0, "eaten": 0, "eat_cost": 0, "deliv": 0, "deliv_rev": 0, "deliv_fee": 0, "deliv_fail": 0,
+			"star10": 0, "star_n": 0, "star_bonus": 0, "orders": 0, "reqs": 0},
 	}
 
 
@@ -65,7 +68,28 @@ static func _nulls(n: int) -> Array:
 
 
 func add_stat(key: String, delta: float) -> void:
-	s[key] = clampf(float(s[key]) + delta, 0.0, 100.0)
+	var before := float(s[key])
+	s[key] = clampf(before + delta, 0.0, 100.0)
+	# 기분은 체력과 어느 정도 함께 움직인다 (지치면 기분도 가라앉고, 쉬면 같이 오른다)
+	if key == "stamina":
+		var real := float(s[key]) - before
+		var k := D.MOOD_PER_ST_LOSS if real < 0.0 else D.MOOD_PER_ST_GAIN
+		s.mood = clampf(float(s.mood) + real * k, 0.0, 100.0)
+
+
+## 르방 상태 변화 (르방이 없으면 무시)
+func add_levain(delta: float) -> void:
+	if s.get("levain") == null:
+		return
+	s.levain.v = clampf(float(s.levain.v) + delta, 0.0, 100.0)
+
+
+func levain_value() -> float:
+	return 0.0 if s.get("levain") == null else float(s.levain.v)
+
+
+func levain_type() -> String:
+	return "" if s.get("levain") == null else str(s.levain.type)
 
 
 func cond(c: String) -> bool:
@@ -80,10 +104,16 @@ func cond(c: String) -> bool:
 			return s.flags.get(c, false)
 		"noLevainDoor":
 			return not s.flags.get("levain_door", false)
+		"levainGood":
+			return levain_value() >= 60.0
+		"levainBad":
+			return s.get("levain") != null and levain_value() < 40.0
 		"crewClose":
 			return int(s.affinity.get("crew", 0)) >= 2
 		"bossClose":
 			return int(s.affinity.get("boss", 0)) >= 2
+	if c.begins_with("lv_"):
+		return levain_type() == c.substr(3)
 	if c.begins_with("!"):
 		return not cond(c.substr(1))
 	return true
@@ -102,6 +132,7 @@ func next_day() -> void:
 		_write_save()
 		return
 	s.day = int(s.day) + 1
+	add_levain(-D.LEVAIN_DECAY)   # 하룻밤 사이 르방이 조금 지친다 (쉬는 시간에 돌봐 주면 회복)
 	s.merge(day_reset(), true)
 	s.story = {"key": "morning%d" % int(s.day), "idx": 0, "ret": null}
 	await change_scene("game", "%d일차" % int(s.day), "새벽 05:00 · 주방")
@@ -177,7 +208,7 @@ func load_game() -> bool:
 	return true
 
 
-## v1(2일차 프로토타입) 저장 파일: 능력치·날짜만 살리고 하루 상태는 그날 아침부터 다시 시작한다.
+## 이전 버전 저장 파일(v1 · v2): 능력치·날짜만 살리고 하루 상태는 그날 아침부터 다시 시작한다.
 func _migrate() -> void:
 	var t: Dictionary = day_reset()
 	var today: Dictionary = t.today
@@ -186,6 +217,9 @@ func _migrate() -> void:
 	s.merge(t, true)
 	s.today = today
 	s.v = SAVE_VERSION
+	# v0.3 이전에는 르방이 '있다/없다'뿐이었다: 종류와 상태를 기본값으로 채운다
+	if s.flags.get("levain", false) and s.get("levain") == null:
+		s.levain = {"type": "makgeolli", "v": 50.0}
 	if s.screen == "game":
 		s.story = {"key": "morning%d" % int(s.day), "idx": 0, "ret": null}
 
@@ -219,6 +253,7 @@ func _normalize() -> void:
 # ---------------------------------------------------------------- 화면 전환
 
 func change_scene(target: String, title: String = "", sub: String = "") -> void:
+	overlay.clear_announce()
 	busy = true
 	await overlay.fade_in(title, sub)
 	screen = target
@@ -245,6 +280,11 @@ func transition(title: String, sub: String, mid: Callable) -> void:
 
 func toast(msg: String) -> void:
 	overlay.toast(msg)
+
+
+func announce(title: String, sub: String = "", kind: String = "info") -> void:
+	overlay.announce(title, sub, kind)
+	Sound.sfx("bell" if kind == "time" else ("bad" if kind == "warn" else "ding"))
 
 
 func ask(msg: String, on_yes: Callable) -> void:
