@@ -308,6 +308,6 @@ func _finish(gs: Node) -> void:
 		"care": care_style, "own": use_own, "stars": snappedf(Ending.avg_stars(s), 0.01), "money": int(s.money), "spent": spent,
 		"levain": snappedf(Ending.levain_v(s), 0.1), "lev_start": lev_start, "lev_by": by, "lev_log": lg,
 		"dmg": snappedf(Ending.avg_damage(s), 0.1), "mood": snappedf(Ending.avg_mood(s), 0.1), "rewards": rewards, "stars_d": s.stars,
-		"boss": s.flags.get("boss_starter", false)}
+		"boss": s.flags.get("boss_starter", false), "last_st": snappedf(Ending.last_stamina(s), 0.1), "moods": s.moods, "peaks": s.peaks}
 	print("SIM ", JSON.stringify(out))
 	quit(0)

@@ -1,7 +1,7 @@
 extends Control
 ## 7일차 밤 엔딩.
 ## - 7일차에 '르방을 들고 나간다'를 고르면: 별점 평균 4.1↑ · 소지금 70만 원↑ · 르방 상태 70↑ 을 모두 채우면 '나만의 빵',
-##   하나라도 못 채우면 그 사람의 7일을 닮은 빵으로 변신한다 (pick_ending 순서대로 처음 맞는 빵).
+##   하나라도 못 채우면 그 사람의 7일에서 가장 두드러진 특징을 닮은 빵으로 변신한다 (TRAITS).
 ## - '명부에 이름을 올린다'를 고르면: 그 순간의 체력·반죽 손상·기분에 따라 식빵 5종 중 하나가 된다.
 ## 엔딩 문장은 어떤 조건이 모자랐는지 직접 말하지 않고, 변신한 빵의 의미로만 이야기한다.
 
@@ -87,6 +87,56 @@ static func last_stamina(S: Dictionary) -> float:
 	return float(S.get("last_stamina", S.get("stamina", 50.0)))
 
 
+## 변신하는 빵: 그 사람의 7일에서 가장 두드러진 특징 하나로 정한다 (예전처럼 순서대로 확인하면 앞 조건만 계속 걸려서
+## 한 빵으로 쏠렸다). 특징 점수 = (값 - lo) / (hi - lo), 1 에서 멈춤. 가장 큰 점수의 빵, 모두 SANDWICH_MIN 미만이면 샌드위치.
+## lo · hi 는 tests/balance_sim.gd 로 가상 플레이어 70명을 돌려, 엔딩 11종이 비슷하게(각 6~13%) 나오도록 맞춘 값.
+const TRAITS := {
+	"soboro": {"lo": 74.0, "hi": 86.0},      # 반죽 손상 7일 평균 ↑ (너무 많이 내어 줌)
+	"croquette": {"lo": -35.0, "hi": -29.0}, # 7일차 퇴근 체력 ↓ (쉬지 않고 달림)
+	"choco": {"lo": 59.0, "hi": 70.0},       # 7일차 퇴근 체력 ↑ (기운은 남았는데 갈 곳을 모름)
+	"baguette": {"lo": -74.0, "hi": -65.0},  # 기분 7일 평균 ↓ (마음이 굳음)
+	"cream": {"lo": 81.0, "hi": 86.0},       # 기분 7일 평균 ↑ (끝까지 웃음)
+	"sausage": {"lo": 0.62, "hi": 1.0},      # 소지금 / 목표 금액 (돈만 꽉 쥠)
+	"redbean": {"lo": 3.9, "hi": 4.1},       # 별점 평균 (손님의 사랑만 품음)
+	"ciabatta": {"lo": 90.0, "hi": 98.0},    # 르방 상태 (르방만 지킴)
+}
+const SANDWICH_MIN := 0.4
+## 통밀빵: 세 조건 중 둘을 채우고, 나머지 하나도 거의 닿았을 때 ("딱 한 줌이 모자랐다")
+const NEAR_STARS := 0.15
+const NEAR_MONEY := 0.85
+const NEAR_LEVAIN := 15.0
+
+
+static func trait_value(S: Dictionary, key: String) -> float:
+	match key:
+		"soboro":
+			return avg_damage(S)
+		"croquette":
+			return -last_stamina(S)
+		"choco":
+			return last_stamina(S)
+		"baguette":
+			return -avg_mood(S)
+		"cream":
+			return avg_mood(S)
+		"sausage":
+			return float(S.get("money", 0)) / D.ENDING_MONEY
+		"redbean":
+			return avg_stars(S)
+		"ciabatta":
+			return levain_v(S)
+	return 0.0
+
+
+## 특징별 점수 (디버그·테스트용으로도 씀)
+static func trait_scores(S: Dictionary) -> Dictionary:
+	var out := {}
+	for k in TRAITS:
+		var t: Dictionary = TRAITS[k]
+		out[k] = minf(1.0, (trait_value(S, k) - float(t.lo)) / (float(t.hi) - float(t.lo)))
+	return out
+
+
 ## [종류, 키]: ["own", ""] / ["bread", 빵 종류] / ["loaf", 식빵 종류]
 static func pick_ending(S: Dictionary) -> Array:
 	var f: Dictionary = S.get("flags", {})
@@ -95,31 +145,33 @@ static func pick_ending(S: Dictionary) -> Array:
 		if snap == null:
 			snap = {"st": S.get("stamina", 50.0), "dmg": S.get("damage", 30.0), "mood": S.get("mood", 50.0)}
 		return ["loaf", pick_loaf(snap)]
-	var stars_ok := avg_stars(S) >= D.ENDING_STARS
-	var money_ok := int(S.get("money", 0)) >= D.ENDING_MONEY
-	var lev_ok := levain_v(S) >= D.LEVAIN_ENDING
+	var stars := avg_stars(S)
+	var money := int(S.get("money", 0))
+	var lev := levain_v(S)
+	var stars_ok := stars >= D.ENDING_STARS
+	var money_ok := money >= D.ENDING_MONEY
+	var lev_ok := lev >= D.LEVAIN_ENDING
 	var met := int(stars_ok) + int(money_ok) + int(lev_ok)
 	if met == 3:
 		return ["own", ""]
 	if met == 2:
-		return ["bread", "wholewheat"]
-	if avg_damage(S) >= 70.0:
-		return ["bread", "soboro"]
-	if last_stamina(S) <= 20.0:
-		return ["bread", "croquette"]
-	if avg_mood(S) < 30.0:
-		return ["bread", "baguette"]
-	if met == 1 and money_ok:
-		return ["bread", "sausage"]
-	if met == 1 and stars_ok:
-		return ["bread", "redbean"]
-	if met == 1 and lev_ok:
-		return ["bread", "ciabatta"]
-	if avg_mood(S) >= 70.0:
-		return ["bread", "cream"]
-	if last_stamina(S) >= 70.0:
-		return ["bread", "choco"]
-	return ["bread", "sandwich"]
+		var near := false
+		if not stars_ok:
+			near = stars >= D.ENDING_STARS - NEAR_STARS
+		elif not money_ok:
+			near = money >= D.ENDING_MONEY * NEAR_MONEY
+		else:
+			near = lev >= D.LEVAIN_ENDING - NEAR_LEVAIN
+		if near:
+			return ["bread", "wholewheat"]
+	var best := "sandwich"
+	var best_v := SANDWICH_MIN
+	var sc := trait_scores(S)
+	for k in sc:
+		if float(sc[k]) > best_v:
+			best_v = float(sc[k])
+			best = k
+	return ["bread", best]
 
 
 static func pick_loaf(snap: Dictionary) -> String:
