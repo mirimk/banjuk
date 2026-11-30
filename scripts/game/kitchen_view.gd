@@ -266,27 +266,66 @@ func _draw() -> void:
 		var ready: bool = float(it.c) >= 1.0
 		if ready:
 			UIUtil.rounded(self, r, Color(0.47, 0.86, 0.47, 0.30 + 0.15 * sin(_t * 4.0)), Color(0.3, 0.7, 0.3), 5, 1)
-		var c: float = it.c
-		var tint: Color = Color(0, 0, 0, 0) if ready else Art.BREAD_COLORS[it.type].lerp(Color(0.95, 0.35, 0.15), 0.55 * (1.0 - c))
-		Art.bread(self, it.type, r.position + Vector2(r.size.x / 2, 30), 2.0, tint)
-		if not ready:
-			for k in 3:
-				var ph3 := fmod(_t * 0.9 + k * 0.33, 1.0)
-				var x := r.position.x + r.size.x / 2 - 12 + k * 12 + sin(_t * 3.0 + k) * 2.0
-				draw_line(Vector2(x, r.position.y + 16 - ph3 * 12), Vector2(x + 2, r.position.y + 10 - ph3 * 12), Color(1, 1, 1, 0.8 * (1.0 - ph3)), 1.5)
-		var g: String = D.grade_of(float(it.q)).g
-		var label: String = "%s · %s" % [g, D.fmt_money(float(D.sale_price(it.type, g)))] if ready else "식는 중 %d%%" % int(c * 100.0)
-		UIUtil.rounded(self, Rect2(r.position + Vector2(3, 52), Vector2(r.size.x - 6, 14)), Color(1, 1, 1, 0.85), Color(0, 0, 0, 0), 3)
-		UIUtil.text(self, label, r.position + Vector2(3, 62), 8, INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 6)
+		_draw_cooling(r, it, ready)
 	UIUtil.tag(self, "⑤ 식힘대", RACK.position + Vector2(36, -2))
 
 	_draw_stock()
+	_draw_staff_bubble()
 
+
+## 식힘대 빵 한 판: 식는 정도를 숫자 없이 그림으로만 보여 준다.
+## 뜨거움(빨갛게 달아오른 빵 · 김 3줄) → 따뜻함(주황 · 김 2줄) → 거의 식음(김 1줄) → 다 식음(제 빛깔 · 반짝임 · 등급과 값)
+func _draw_cooling(r: Rect2, it: Dictionary, ready: bool) -> void:
+	var c: float = it.c
+	var heat := 0 if ready else (3 if c < 0.4 else (2 if c < 0.75 else 1))
+	var center := r.position + Vector2(r.size.x / 2, 30)
+	var glow: float = [0.0, 0.14, 0.32, 0.55][heat]
+	var tint: Color = Color(0, 0, 0, 0) if ready else Art.BREAD_COLORS[it.type].lerp(Color(0.95, 0.35, 0.15), glow)
+	if heat >= 2:   # 아직 뜨거운 빵 둘레의 붉은 열기
+		UIUtil.ellipse(self, center + Vector2(0, 2), Vector2(24, 12), Color(1.0, 0.45, 0.15, 0.10 + 0.06 * heat + 0.05 * sin(_t * 5.0)))
+	Art.bread(self, it.type, center, 2.0, tint)
+	for k in heat:   # 김: 뜨거울수록 많이, 진하게
+		var ph3 := fmod(_t * 0.9 + k * 0.33, 1.0)
+		var x := center.x - (heat - 1) * 6 + k * 12 + sin(_t * 3.0 + k) * 2.0
+		var y0 := r.position.y + 16 - ph3 * 12
+		draw_line(Vector2(x, y0), Vector2(x + 2, y0 - 3), Color(1, 1, 1, 0.85 * (1.0 - ph3)), 1.5)
+		draw_line(Vector2(x + 2, y0 - 3), Vector2(x, y0 - 6), Color(1, 1, 1, 0.85 * (1.0 - ph3)), 1.5)
+	var box := Rect2(r.position + Vector2(3, 52), Vector2(r.size.x - 6, 14))
+	UIUtil.rounded(self, box, Color(1, 1, 1, 0.85), Color(0, 0, 0, 0), 3)
+	if ready:
+		for k in 3:   # 다 식은 빵: 반짝임
+			var ph4 := fmod(_t * 0.7 + k * 0.33, 1.0)
+			var sp := center + Vector2(-20 + k * 20, -14 + (k % 2) * 8)
+			var a := sin(ph4 * PI)
+			draw_line(sp + Vector2(-3, 0) * a, sp + Vector2(3, 0) * a, Color(1.0, 0.95, 0.6, a), 1.5)
+			draw_line(sp + Vector2(0, -3) * a, sp + Vector2(0, 3) * a, Color(1.0, 0.95, 0.6, a), 1.5)
+		var g: String = D.grade_of(float(it.q)).g
+		UIUtil.text(self, "%s · %s" % [g, D.fmt_money(float(D.sale_price(it.type, g)))], r.position + Vector2(3, 62), 8, INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 6)
+		return
+	# 덜 식은 빵: 숫자 대신 열기 아이콘 3칸 (남은 열기만큼 붉게, 식은 칸은 하늘색)
+	for k in 3:
+		var hot := k < heat
+		var ic := Vector2(box.get_center().x - 14 + k * 14, box.get_center().y)
+		var col := Color(0.92, 0.32, 0.12) if hot else Color(0.55, 0.75, 0.90)
+		if hot:   # 불꽃 모양
+			draw_colored_polygon(PackedVector2Array([ic + Vector2(0, -5), ic + Vector2(3.5, 1), ic + Vector2(0, 4), ic + Vector2(-3.5, 1)]), col)
+			draw_circle(ic + Vector2(0, 1.5), 1.6, Color(1.0, 0.85, 0.3))
+		else:     # 눈송이 모양
+			for a in 3:
+				var d := Vector2.from_angle(a * PI / 3.0) * 4.0
+				draw_line(ic - d, ic + d, col, 1.2)
+
+
+func _draw_staff_bubble() -> void:
 	# 직원 이름 / 말풍선
 	UIUtil.tag(self, "사장", BOSS_FEET + Vector2(0, -74), 8)
 	UIUtil.tag(self, "크루", CREW_FEET + Vector2(0, -40), 8)
 	if say_t > 0.0 and say_who != "":
-		var w := minf(200.0, UIUtil.FONT.get_string_size(say_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 16.0)
-		var anchor := BOSS_FEET + Vector2(-w / 2, -100) if say_who == "boss" else CREW_FEET + Vector2(-w - 10, -56)
-		UIUtil.rounded(self, Rect2(anchor, Vector2(w, 20)), Color.WHITE, Color(0.6, 0.5, 0.4), 6, 1)
-		UIUtil.text(self, say_text, anchor + Vector2(8, 14), 10, INK, HORIZONTAL_ALIGNMENT_LEFT, w - 12)
+		# 긴 대사는 두 줄로 (말풍선 너비 최대 200)
+		var tw := UIUtil.FONT.get_string_size(say_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+		var w := minf(200.0, tw + 16.0)
+		var two := tw + 16.0 > 200.0
+		var h := 34.0 if two else 20.0
+		var anchor := BOSS_FEET + Vector2(-w / 2, -80 - h) if say_who == "boss" else CREW_FEET + Vector2(-w - 10, -36 - h)
+		UIUtil.rounded(self, Rect2(anchor, Vector2(w, h)), Color.WHITE, Color(0.6, 0.5, 0.4), 6, 1)
+		UIUtil.text_wrap(self, say_text, anchor + Vector2(8, 14), w - 16, 10, INK, 2)

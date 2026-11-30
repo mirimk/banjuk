@@ -77,7 +77,7 @@ func _process(_d: float) -> bool:
 			var o2 = P.new_item("sandwich", 90)
 			o2.merge({"ps": 90, "skip": true, "b": 1.3, "dinged": true, "warned": true}, true)
 			s.oven = [o1, o2, null]
-			s.rack = [{"type": "soboro", "q": 95, "c": 1.0}, {"type": "choco", "q": 70, "c": 0.4}, null, {"type": "redbean", "q": 15, "c": 1.0}]
+			s.rack = [{"type": "soboro", "q": 95, "c": 1.0}, {"type": "choco", "q": 70, "c": 0.5}, {"type": "cream", "q": 80, "c": 0.1}, {"type": "redbean", "q": 82, "c": 0.85}]
 			sc.kitchen.say("crew", "…적당히 해.")
 			_next()
 		3:

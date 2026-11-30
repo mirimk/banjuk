@@ -3,7 +3,7 @@ extends SceneTree
 ## 도중에 저장 → 불러오기, 공정 생략(F 등급), 빵 잘못 주기, 빵 먹기, 배달, 성형·2차 발효,
 ## 여러 개 주문, 데우기·자르기·포장 미니게임, 검은 외투 손님의 르방을 모두 한 번 이상 거친다.
 ## 실행: godot --headless --fixed-fps 60 --path . -s res://tests/smoke_test.gd [-- 선택지번호]
-##   선택지번호 0(기본) = 첫 번째 선택지만 고름 → '나만의 빵' 엔딩 경로, 1 = 두 번째 선택지 → '명부(식빵)' 엔딩 경로
+##   선택지번호 0(기본) = 첫 번째 선택지만 고름 → 르방을 들고 나가는 경로 (나만의 빵 또는 빵으로 변신), 1 = 두 번째 선택지 → '명부(식빵)' 엔딩 경로
 
 var frame := 0
 var started := false
@@ -102,8 +102,9 @@ func _finish(gs: Node) -> void:
 			problems.append("never exercised: " + k)
 	print("SMOKE: ending inputs stars=%.2f %s money=%d levain=%s mood=%.1f dmg=%.1f last_st=%.1f" % [
 		Ending.avg_stars(s), JSON.stringify(s.stars), int(s.money), JSON.stringify(s.levain), Ending.avg_mood(s), Ending.avg_damage(s), Ending.last_stamina(s)])
-	if choice == 0 and e[0] != "own":
-		problems.append("choice 0 route expected 'own' ending, got " + ending)
+	# 선택지 0 경로는 르방을 들고 나간다 ('나만의 빵'은 10판 중 1판 정도로 어려워서 결과는 실력에 달림 → tests/balance_sim.gd)
+	if choice == 0 and e[0] == "loaf":
+		problems.append("choice 0 route expected to leave with levain, got " + ending)
 	if choice == 1 and e[0] != "loaf":
 		problems.append("choice 1 route expected 'loaf' ending, got " + ending)
 	if not problems.is_empty():
