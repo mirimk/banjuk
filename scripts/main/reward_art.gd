@@ -1,5 +1,5 @@
 extends Control
-## 퇴근 후 보상 그림: 반죽이가 보상을 즐기는 장면 (임시 도형 그래픽).
+## 퇴근 후 보상 그림: 반죽이가 보상을 즐기는 장면을 2px 블록 픽셀 도형으로 표현한다.
 ## art: sleep / youtube / ramen / chicken / walk / karaoke / sauna / spa / massage
 
 const UIUtil = preload("res://scripts/systems/ui_util.gd")

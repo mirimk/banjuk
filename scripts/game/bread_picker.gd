@@ -76,7 +76,7 @@ func _draw() -> void:
 			var reason := lock_reason(key)
 			var hover := r.has_point(mouse) and reason == ""
 			UIUtil.rounded(self, r, Color.WHITE if reason == "" else Color(0.92, 0.89, 0.85), Color(0.88, 0.48, 0.22) if hover else Color(0.91, 0.81, 0.66), 8, 2)
-			Art.bread(self, key, r.position + Vector2(r.size.x / 2, 24), 2.0, Color(0, 0, 0, 0), 1.0 if reason == "" else 0.35)
+			Art.bread(self, key, r.position + Vector2(r.size.x / 2, 24), 1.5, Color(0, 0, 0, 0), 1.0 if reason == "" else 0.35)
 			UIUtil.text(self, D.BREADS[key].name, r.position + Vector2(0, 50), 11, INK if reason == "" else Color(INK, 0.45), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 
 

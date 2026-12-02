@@ -200,6 +200,8 @@ func _build_gear() -> void:
 
 ## 톱니바퀴 아이콘을 도형으로 그린다 (웹에서는 ⚙ 글자가 없는 폰트가 많음)
 func _draw_gear_icon() -> void:
+	if UIUtil.draw_icon(gear, "settings", gear.size / 2.0, 20.0):   # 톱니 아이콘 그림
+		return
 	var c := gear.size / 2.0
 	var col := Color(0.35, 0.23, 0.12)
 	for i in 8:
@@ -210,7 +212,7 @@ func _draw_gear_icon() -> void:
 	gear.draw_circle(c, 2.4, Color(1.0, 0.95, 0.87))
 
 
-func _round_style(bg: Color, border: Color) -> StyleBoxFlat:
+func _round_style(bg: Color, border: Color) -> StyleBox:
 	var sb := UIUtil.panel_style(bg, border, 1)
 	sb.set_corner_radius_all(13)
 	sb.set_content_margin_all(0)

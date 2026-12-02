@@ -14,6 +14,10 @@ var damage := 0.0
 var _t := 0.0
 
 
+func _px(v: float) -> float:
+	return roundf(v / 2.0) * 2.0
+
+
 func _process(delta: float) -> void:
 	_t += delta
 	queue_redraw()
@@ -25,15 +29,40 @@ func _draw() -> void:
 		bob = -absf(sin(_t * 12.0)) * 2.0
 	else:
 		bob = sin(_t * 2.0) * 0.6
+	if kind != "crew":   # 크루는 픽셀화하지 않고 예전처럼 부드럽게 움직인다
+		bob = _px(bob)
+	if _draw_sprite(bob):
+		return
 	match kind:
 		"banjuk":
 			_draw_banjuk(bob)
 		"boss":
 			_draw_boss(bob)
 		"crew":
+			UIUtil.begin_smooth()   # 크루는 픽셀화하지 않고 부드럽게
 			_draw_crew(bob)
+			UIUtil.end_smooth()
 		"child":
 			_draw_child(bob)
+
+
+## 스프라이트(시험판): 그림이 있으면 도형 대신 그린다. [그림 이름, 키(게임 좌표)]
+## 반죽이는 반죽 손상 단계별 그림 4장 (banjuk_0 / 30 / 60 / 90)
+const SPRITE := {"banjuk": ["banjuk", 30.0], "boss": ["boss", 80.0], "crew": ["crew", 28.0]}
+
+
+func _draw_sprite(bob: float) -> bool:
+	if not SPRITE.has(kind):
+		return false
+	var Art = load("res://scripts/systems/art.gd")
+	var key: String = SPRITE[kind][0]
+	if kind == "banjuk":
+		key = "banjuk_%d" % (0 if damage < 15.0 else (30 if damage < 45.0 else (60 if damage < 75.0 else 90)))
+	var tex: Texture2D = Art.sprite("char", key)
+	if tex == null:
+		return false
+	Art.draw_sprite_feet(self, tex, Vector2(0, bob), float(SPRITE[kind][1]))
+	return true
 
 
 func _draw_banjuk(bob: float) -> void:

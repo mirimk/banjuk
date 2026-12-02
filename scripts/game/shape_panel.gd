@@ -209,6 +209,7 @@ func _draw() -> void:
 	UIUtil.rounded(self, AREA, Color(0.93, 0.86, 0.74), Color(0.80, 0.68, 0.52), 8, 1)
 	var dough_c := Color(0.97, 0.91, 0.81) if type != "wholewheat" else Color(0.84, 0.72, 0.56)
 	var c := AREA.get_center()
+	UIUtil.begin_smooth()   # 반죽은 픽셀화하지 않고 부드럽게
 	match shape:
 		"circle":
 			UIUtil.ellipse(self, c, Vector2(62, 58), dough_c)
@@ -216,6 +217,7 @@ func _draw() -> void:
 			UIUtil.ellipse(self, c, Vector2(116, 52), dough_c)
 		_:
 			UIUtil.rounded(self, Rect2(c - Vector2(124, 56), Vector2(248, 112)), dough_c, Color(0, 0, 0, 0), 24)
+	UIUtil.end_smooth()
 	# 점선 (덮은 곳은 초록)
 	for i in guide.size():
 		draw_circle(guide[i], 2.6 if covered[i] else 2.0, Color(0.30, 0.68, 0.36) if covered[i] else Color(0.55, 0.42, 0.30, 0.7))

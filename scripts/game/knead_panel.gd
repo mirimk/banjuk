@@ -187,8 +187,10 @@ func _draw() -> void:
 	var sq := sin(_squish * PI) * 0.25
 	var dough_c := Color(0.97, 0.91, 0.81) if type != "wholewheat" else Color(0.84, 0.72, 0.56)
 	if mode == "timing":
+		UIUtil.begin_smooth()   # 반죽은 픽셀화하지 않고 부드럽게
 		UIUtil.ellipse(self, PANEL.position + Vector2(PANEL.size.x / 2, 66), Vector2(52 * (1.0 + sq), 24 * (1.0 - sq)), dough_c)
 		UIUtil.ellipse(self, PANEL.position + Vector2(PANEL.size.x / 2, 90), Vector2(56, 5), Color(0.79, 0.65, 0.49, 0.5))
+		UIUtil.end_smooth()
 		_draw_timing()
 	else:
 		_draw_rub(dough_c, sq)
@@ -219,8 +221,10 @@ func _draw_rub(dough_c: Color, sq: float) -> void:
 		draw_circle(RUB_AREA.position + Vector2(20 + k * 42, 62 - (k % 3) * 6), 1.5, Color(1, 1, 1, 0.6))
 	var c := RUB_AREA.get_center() + Vector2(_dough_off, 2)
 	var stretch := absf(_dough_off) / 14.0
+	UIUtil.begin_smooth()
 	UIUtil.ellipse(self, c, Vector2(48 * (1.0 + sq * 0.6 + stretch * 0.25), 20 * (1.0 - sq * 0.4)), dough_c)
 	UIUtil.ellipse(self, c + Vector2(-10, -8), Vector2(16, 5), Color(1, 1, 1, 0.45))
+	UIUtil.end_smooth()
 	# 좌우 화살표 안내
 	var a := 0.4 + 0.3 * sin(elapsed * 8.0)
 	UIUtil.text(self, "◀", RUB_AREA.position + Vector2(10, 42), 16, Color(0.54, 0.35, 0.17, a))

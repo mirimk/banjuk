@@ -1,4 +1,5 @@
 extends Control
+## 픽셀 아트 빵집 장면: 배경·진열대·손님·빵을 공용 픽셀 도형으로 그린다.
 ## 빵집 화면: 3단 진열대(단계별 선반), 카운터, 손님 줄, 배달 주문표.
 ## 진열대는 빵 종류마다 그림 하나 + 개수로 표시한다. 탭하면 카운터 손님(또는 배달 주문)에게 건넨다.
 
@@ -46,6 +47,8 @@ static func row_types(tier: int) -> Array:
 
 
 static func row_rect(tier: int) -> Rect2:
+	if Art.sprite("station", "st_shelf") != null:   # 진열장 그림: 양옆 기둥 안쪽, 선반 3칸
+		return Rect2(SHELF.position.x + 22, SHELF.position.y + [18, 96, 164][tier - 1], SHELF.size.x - 44, ROW_H)
 	return Rect2(SHELF.position.x + 6, SHELF.position.y + 20 + (tier - 1) * (ROW_H + 2), SHELF.size.x - 12, ROW_H)
 
 
@@ -98,7 +101,15 @@ func _active() -> Array:
 func _draw() -> void:
 	if S.is_empty():
 		return
-	# 벽 / 줄무늬 / 창문 / 문 / 바닥
+	# 벽 / 줄무늬 / 창문 / 문 / 바닥 (배경 그림이 있으면 그림으로)
+	if not Art.draw_bg(self, "bg_bakery"):
+		_draw_room()
+
+	_draw_shelf()
+	_draw_people()
+
+
+func _draw_room() -> void:
 	draw_rect(Rect2(0, 0, 640, 245), Color(0.96, 0.86, 0.71))
 	for x in range(0, 640, 30):
 		draw_rect(Rect2(x, 32, 15, 213), Color(1, 1, 1, 0.22))
@@ -114,8 +125,8 @@ func _draw() -> void:
 	UIUtil.rounded(self, Rect2(570, 78, 46, 16), Color(1.0, 0.95, 0.87), Color(0.35, 0.20, 0.09), 3, 1)   # 문 위쪽 OPEN 팻말
 	UIUtil.text(self, "OPEN", Vector2(570, 90), 9, Color(0.48, 0.29, 0.14), HORIZONTAL_ALIGNMENT_CENTER, 46)
 
-	_draw_shelf()
 
+func _draw_people() -> void:
 	# 손님: 맨 앞(카운터) 손님은 인사하고 떠날 때까지 같은 자리에 있고, 나머지는 줄을 선다
 	var act := _active()
 	var front = S.customers[0] if not S.customers.is_empty() else null
@@ -131,9 +142,13 @@ func _draw() -> void:
 		UIUtil.rounded(self, Rect2(618, 210, 16, 14), Color(0.20, 0.55, 0.75), Color(0.1, 0.3, 0.45), 2, 1)
 
 	# 카운터
-	draw_rect(COUNTER, Color(0.60, 0.39, 0.22))
-	draw_rect(Rect2(COUNTER.position, Vector2(COUNTER.size.x, 14)), Color(0.83, 0.60, 0.38))
-	draw_rect(Rect2(COUNTER.position + Vector2(0, 14), Vector2(COUNTER.size.x, 2)), Color(0.48, 0.29, 0.14))
+	var ctex: Texture2D = Art.sprite("station", "st_counter")
+	if ctex != null:
+		draw_texture_rect(ctex, COUNTER, false)
+	else:
+		draw_rect(COUNTER, Color(0.60, 0.39, 0.22))
+		draw_rect(Rect2(COUNTER.position, Vector2(COUNTER.size.x, 14)), Color(0.83, 0.60, 0.38))
+		draw_rect(Rect2(COUNTER.position + Vector2(0, 14), Vector2(COUNTER.size.x, 2)), Color(0.48, 0.29, 0.14))
 	UIUtil.rounded(self, Rect2(326, 214, 36, 24), Color(0.35, 0.35, 0.38), Color(0.2, 0.2, 0.22), 3, 1)
 	draw_rect(Rect2(331, 218, 26, 8), Color(0.55, 0.85, 0.6))
 	if S.time_up and act.is_empty():
@@ -149,22 +164,30 @@ func _draw() -> void:
 
 func _draw_shelf() -> void:
 	var day := int(S.day)
-	UIUtil.rounded(self, SHELF, Color(0.77, 0.54, 0.33), Color(0.54, 0.35, 0.17), 6, 5)
+	var shtex: Texture2D = Art.sprite("station", "st_shelf")
+	if shtex != null:
+		draw_texture_rect(shtex, SHELF, false)
+	else:
+		UIUtil.rounded(self, SHELF, Color(0.77, 0.54, 0.33), Color(0.54, 0.35, 0.17), 6, 5)
 	for tier in [1, 2, 3]:
 		var rr := row_rect(tier)
 		var unlocked := D.tier_unlocked(tier, day)
-		draw_rect(Rect2(rr.position.x, rr.end.y - 5, rr.size.x, 5), Color(0.54, 0.35, 0.17))
+		if shtex == null:
+			draw_rect(Rect2(rr.position.x, rr.end.y - 5, rr.size.x, 5), Color(0.54, 0.35, 0.17))
 		for t in row_types(tier):
 			var r := cell(t)
 			var n := count(t)
 			var center := r.position + Vector2(r.size.x / 2, 28)
 			if unlocked and n > 0:
 				UIUtil.rounded(self, r.grow(-2), Color(1, 1, 1, 0.16), Color(0, 0, 0, 0), 5)
-			Art.bread(self, t, center, 2.0, Color(0, 0, 0, 0), 1.0 if (unlocked and n > 0) else 0.3)
+			Art.bread(self, t, center + Vector2(0, -2), 1.6, Color(0, 0, 0, 0), 1.0 if (unlocked and n > 0) else 0.3)
 			var has := unlocked and n > 0
-			UIUtil.text(self, D.BREADS[t].name, r.position + Vector2(0, r.size.y - (15 if has else 8)), 8, Color(1.0, 0.97, 0.92, 1.0 if unlocked else 0.5), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			# 진열장 그림(밝은 나무) 위에서는 진한 글자
+			var name_c := Color(0.30, 0.17, 0.07, 1.0 if unlocked else 0.5) if shtex != null else Color(1.0, 0.97, 0.92, 1.0 if unlocked else 0.5)
+			var price_c := Color(0.62, 0.30, 0.04) if shtex != null else Color(1.0, 0.86, 0.45)
+			UIUtil.text(self, D.BREADS[t].name, r.position + Vector2(0, r.size.y - (15 if has else 8)), 8, name_c, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 			if has:
-				UIUtil.text(self, D.fmt_money(float(D.sale_price(t, best_grade(t)))), r.position + Vector2(0, r.size.y - 5), 7, Color(1.0, 0.86, 0.45), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+				UIUtil.text(self, D.fmt_money(float(D.sale_price(t, best_grade(t)))), r.position + Vector2(0, r.size.y - 5), 7, price_c, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 			if not unlocked:
 				continue
 			if n > 0:
@@ -197,12 +220,16 @@ func _draw_bubble(c: Dictionary) -> void:
 	var bg := Color(0.18, 0.14, 0.25) if secret else Color.WHITE
 	var fg := Color(0.91, 0.86, 1.0) if secret else Color(0.20, 0.13, 0.08)
 	var border := Color(0.49, 0.36, 0.77) if secret else Color(0.55, 0.42, 0.30)
-	UIUtil.rounded(self, r, bg, border, 9, 2)
-	draw_colored_polygon(PackedVector2Array([Vector2(400, r.end.y - 1), Vector2(418, r.end.y - 1), Vector2(410, r.end.y + 10)]), bg)
+	var tail: Texture2D = UIUtil.ui_tex("ui_bubble_tail")
+	if not secret and tail != null and UIUtil.nine(self, "bubble", r):   # 말풍선 그림
+		draw_texture_rect(tail, Rect2(398, r.end.y - 5, 16, 13), false)
+	else:
+		UIUtil.rounded(self, r, bg, border, 9, 2)
+		draw_colored_polygon(PackedVector2Array([Vector2(400, r.end.y - 1), Vector2(418, r.end.y - 1), Vector2(410, r.end.y + 10)]), bg)
 	var pr: Dictionary = D.SECRET if secret else D.PROFILES[int(c.p)]
-	UIUtil.text(self, pr.name, r.position + Vector2(10, 15), 10, Color(fg, 0.85))
+	UIUtil.text(self, pr.name, r.position + Vector2(18, 17), 10, Color(fg, 0.85))   # 말풍선 모서리 장식을 피해 안쪽으로
 	var nw := UIUtil.FONT.get_string_size(pr.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-	UIUtil.text(self, pr.desc, r.position + Vector2(16 + nw, 15), 8, Color(fg, 0.55))
+	UIUtil.text(self, pr.desc, r.position + Vector2(24 + nw, 17), 8, Color(fg, 0.55))
 	# 떠나는 중: 같은 말풍선 안에 받은 뒤의 멘트를 크게
 	if c.state == "leaving":
 		var lines: PackedStringArray = str(c.say).split("\n")

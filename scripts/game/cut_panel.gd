@@ -147,11 +147,13 @@ func _draw() -> void:
 		xs.append(float(c.x))
 	xs.append(BREAD.end.x)
 	var col: Color = Art.BREAD_COLORS.get(type, Color(0.85, 0.6, 0.3))
+	UIUtil.begin_smooth()   # 자르는 빵은 픽셀화하지 않고 부드럽게
 	for i in range(xs.size() - 1):
 		var off := (i - (xs.size() - 2) / 2.0) * 4.0
 		var r := Rect2(float(xs[i]) + off + 1, BREAD.position.y, float(xs[i + 1]) - float(xs[i]) - 2, BREAD.size.y)
 		UIUtil.rounded(self, r, col, col.darkened(0.25), 14 if i == 0 or i == xs.size() - 2 else 4, 2)
 		draw_rect(Rect2(r.position + Vector2(4, 6), Vector2(r.size.x - 8, 10)), col.lightened(0.25))
+	UIUtil.end_smooth()
 	Art.bread(self, type, BREAD.position + Vector2(BREAD.size.x - 18, -4), 0.9)
 	# 점선
 	for i in guides.size():

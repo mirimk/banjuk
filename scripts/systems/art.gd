@@ -1,5 +1,5 @@
 extends RefCounted
-## 임시 도형 아트: 빵, 손님, 비밀 손님. 픽셀아트 에셋이 들어오면 스프라이트로 교체한다.
+## 픽셀 도형 아트: 2px 블록 실루엣과 제한된 명암으로 빵과 손님을 표현한다.
 
 const UIUtil = preload("res://scripts/systems/ui_util.gd")
 
@@ -18,7 +18,69 @@ const BREAD_COLORS := {
 
 
 ## 빵 하나. col 을 주면 그 색으로(오븐 굽기 색), alpha 로 투명도. 크기는 대략 가로 30 · 세로 16 (sc=1)
+# ---------------------------------------------------------------- 스프라이트 (시험판)
+## assets/sprites/<종류>/<이름>.png 이 있으면 도형 대신 그림을 쓴다.
+const SPRITE_DIR := "res://assets/sprites/"
+## 손님 프로필(이름) → 캐릭터 그림
+const PERSON_SPRITE := {"김순자 할머니": "guest_kim", "다니엘": "guest_daniel", "아이샤": "guest_aisha", "지호": "guest_jiho",
+	"마리아": "guest_maria", "라지": "guest_raj", "박 할아버지": "guest_park", "유키": "guest_yuki", "오마르": "guest_omar",
+	"소피": "guest_sophie", "민준": "guest_minjun", "그레이스": "guest_grace"}
+static var _tex_cache := {}
+
+
+## 배경 그림(5:3)을 게임 화면 640×360 에 꽉 차게 (위아래 조금 잘림). 그림이 없으면 false
+static func draw_bg(ci: CanvasItem, key: String) -> bool:
+	var t := sprite("bg", key)
+	if t == null:
+		return false
+	var h := 640.0 * t.get_height() / float(t.get_width())
+	ci.draw_texture_rect(t, Rect2(0, (360.0 - h) / 2.0, 640.0, h), false)
+	return true
+
+
+static func sprite(kind: String, key: String) -> Texture2D:
+	var path := "%s%s/%s.png" % [SPRITE_DIR, kind, key]
+	if not _tex_cache.has(path):
+		_tex_cache[path] = load(path) if ResourceLoader.exists(path) else null
+	return _tex_cache[path]
+
+
+## 그림을 가로 w · 세로 max_h 상자 안에 비율대로 맞춰 center 가운데에 그린다 (max_h <= 0 이면 가로만). 반환: 그린 영역
+static func draw_sprite_w(ci: CanvasItem, tex: Texture2D, center: Vector2, w: float, mod: Color = Color.WHITE, squash: float = 1.0, max_h: float = 0.0) -> Rect2:
+	var h := w * tex.get_height() / float(tex.get_width())
+	if max_h > 0.0 and h > max_h:   # 동그란 빵처럼 키가 큰 그림은 세로에 맞춰 줄인다
+		w *= max_h / h
+		h = max_h
+	h *= squash
+	var r := Rect2(center - Vector2(w, h) / 2.0, Vector2(w, h))
+	ci.draw_texture_rect(tex, r, false, mod)
+	return r
+
+
+## 그림을 세로 h 에 맞춰 발밑(feet) 기준으로 그린다
+static func draw_sprite_feet(ci: CanvasItem, tex: Texture2D, feet: Vector2, h: float, mod: Color = Color.WHITE) -> Rect2:
+	var w := h * tex.get_width() / float(tex.get_height())
+	var r := Rect2(feet - Vector2(w / 2.0, h), Vector2(w, h))
+	ci.draw_texture_rect(tex, r, false, mod)
+	return r
+
+
 static func bread(ci: CanvasItem, type: String, center: Vector2, sc: float = 1.0, col: Color = Color(0, 0, 0, 0), alpha: float = 1.0) -> void:
+	var tex := sprite("bread", type)
+	if tex != null:
+		# 오븐 굽기·식는 중 색은 원래 빵 색과의 비율로 입힌다 (덜 구우면 밝게, 타면 어둡게)
+		var mod := Color(1, 1, 1, alpha)
+		if col.a > 0.0:
+			var base: Color = BREAD_COLORS.get(type, Color(0.85, 0.6, 0.3))
+			mod = Color(clampf(col.r / base.r, 0.0, 1.8), clampf(col.g / base.g, 0.0, 1.8), clampf(col.b / base.b, 0.0, 1.8), alpha)
+		draw_sprite_w(ci, tex, center, 34.0 * sc, mod, 1.0, 22.0 * sc)
+		return
+	UIUtil.begin_smooth()   # 빵·반죽 그림은 픽셀화하지 않고 부드럽게
+	_bread_draw(ci, type, center, sc, col, alpha)
+	UIUtil.end_smooth()
+
+
+static func _bread_draw(ci: CanvasItem, type: String, center: Vector2, sc: float = 1.0, col: Color = Color(0, 0, 0, 0), alpha: float = 1.0) -> void:
 	var baked := col.a <= 0.0
 	var c: Color = col if not baked else BREAD_COLORS.get(type, Color(0.85, 0.6, 0.3))
 	c.a = alpha
@@ -109,6 +171,12 @@ static func bread(ci: CanvasItem, type: String, center: Vector2, sc: float = 1.0
 
 ## 식빵 한 덩이 (엔딩용). variant: blackrice / mugwort / milk / chestnut / pumpkin
 static func loaf(ci: CanvasItem, variant: String, col: Color, center: Vector2, sc: float = 1.0) -> void:
+	UIUtil.begin_smooth()   # 빵·반죽 그림은 픽셀화하지 않고 부드럽게
+	_loaf_draw(ci, variant, col, center, sc)
+	UIUtil.end_smooth()
+
+
+static func _loaf_draw(ci: CanvasItem, variant: String, col: Color, center: Vector2, sc: float = 1.0) -> void:
 	var w := 70.0 * sc
 	var h := 52.0 * sc
 	var top := center + Vector2(0, -h * 0.35)
@@ -141,6 +209,18 @@ static func loaf(ci: CanvasItem, variant: String, col: Color, center: Vector2, s
 
 ## 반죽 덩어리 (아직 굽기 전). shaped 면 빵 모양을 따라간다.
 static func dough(ci: CanvasItem, type: String, center: Vector2, sc: float, rise: float, shaped: bool) -> void:
+	var tex := sprite("dough", type)
+	if tex != null:
+		var sz := (0.85 + rise * 0.2) if shaped else (0.8 + minf(rise, 1.1) * 0.6)
+		var flat := not shaped and rise > 1.25   # 과발효: 퍼져서 납작
+		draw_sprite_w(ci, tex, center, 28.0 * sz * sc * (1.15 if flat else 1.0), Color.WHITE, 0.6 if flat else 1.0, 20.0 * sz * sc)
+		return
+	UIUtil.begin_smooth()   # 빵·반죽 그림은 픽셀화하지 않고 부드럽게
+	_dough_draw(ci, type, center, sc, rise, shaped)
+	UIUtil.end_smooth()
+
+
+static func _dough_draw(ci: CanvasItem, type: String, center: Vector2, sc: float, rise: float, shaped: bool) -> void:
 	var col := Color(0.97, 0.91, 0.81)
 	if type == "wholewheat":
 		col = Color(0.84, 0.72, 0.56)
@@ -163,7 +243,11 @@ static func _half_disc(center: Vector2, r: Vector2) -> PackedVector2Array:
 
 ## 손님 한 명. feet = 발밑 중앙. p = GameData.PROFILES 의 항목.
 static func person(ci: CanvasItem, feet: Vector2, p: Dictionary, sc: float = 1.0, alpha: float = 1.0) -> void:
-	ci.draw_set_transform(feet, 0.0, Vector2(sc, sc))
+	var tex := sprite("char", PERSON_SPRITE.get(p.get("name", ""), ""))
+	if tex != null:
+		draw_sprite_feet(ci, tex, feet, 48.0 * float(p.get("h", 1.0)) * sc, Color(1, 1, 1, alpha))
+		return
+	ci.draw_set_transform(Vector2(roundf(feet.x / 2.0) * 2.0, roundf(feet.y / 2.0) * 2.0), 0.0, Vector2(sc, sc))
 	var h: float = p.get("h", 1.0)
 	var skin: Color = p.get("skin", Color(0.9, 0.75, 0.6))
 	var hair: Color = p.get("hair", Color.BLACK)
@@ -257,7 +341,11 @@ static func person(ci: CanvasItem, feet: Vector2, p: Dictionary, sc: float = 1.0
 
 ## 비밀스러운 손님: 검은 외투와 챙 넓은 모자, 얼굴이 보이지 않는다.
 static func secret_guest(ci: CanvasItem, feet: Vector2, sc: float = 1.0, alpha: float = 1.0, t: float = 0.0) -> void:
-	ci.draw_set_transform(feet, 0.0, Vector2(sc, sc))
+	var tex := sprite("char", "secret")
+	if tex != null:
+		draw_sprite_feet(ci, tex, feet, 52.0 * sc, Color(1, 1, 1, alpha * (0.85 + 0.15 * sin(t * 2.0))))
+		return
+	ci.draw_set_transform(Vector2(roundf(feet.x / 2.0) * 2.0, roundf(feet.y / 2.0) * 2.0), 0.0, Vector2(sc, sc))
 	var glow := 0.18 + 0.08 * sin(t * 2.0)
 	UIUtil.ellipse(ci, Vector2(0, -24), Vector2(18, 28), Color(0.42, 0.25, 0.71, glow * alpha))
 	var coat := Color(0.10, 0.08, 0.12, alpha)

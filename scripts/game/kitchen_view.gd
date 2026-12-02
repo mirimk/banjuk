@@ -1,4 +1,5 @@
 extends Control
+## 픽셀 아트 주방 장면: 2px 스냅과 공용 픽셀 도형 렌더러를 사용한다.
 ## 주방 화면: 반죽대 → 발효실(1차·2차) → 성형대 → 오븐 → 식힘대, 사장과 크루.
 ## 그리기와 클릭(탭) 판정만 담당하고, 실제 처리는 game.gd 가 hit 신호를 받아서 한다.
 
@@ -42,19 +43,32 @@ func _ready() -> void:
 	add_child(_crew)
 
 
+## 설비 그림(시험판): assets/sprites/station/<이름>.png 이 있으면 도형 대신 그리고, 칸 위치도 그림에 맞춘다
+static func st_tex(n: String) -> Texture2D:
+	return Art.sprite("station", n)
+
+
 static func proof_slot(i: int) -> Rect2:
+	if st_tex("st_proof") != null:   # 유리장 선반 4칸
+		return Rect2(PROOF.position.x + 14, PROOF.position.y + [29, 66, 104, 143][i], 80, 36)
 	return Rect2(PROOF.position.x + 6, PROOF.position.y + 14 + i * 49, PROOF.size.x - 12, 46)
 
 
 static func shape_slot(i: int) -> Rect2:
+	if st_tex("st_shape") != null:   # 작업대 위 반죽판 2장
+		return Rect2(SHAPE.position.x + 7 + i * 46, SHAPE.position.y + 6, 42, 58)
 	return Rect2(SHAPE.position.x + 4 + i * 49, SHAPE.position.y + 4, 47, 72)
 
 
 static func oven_slot(i: int) -> Rect2:
+	if st_tex("st_oven") != null:   # 3단 오븐의 내부
+		return Rect2(OVEN.position.x + 16, OVEN.position.y + [22, 83, 142][i], 84, 46)
 	return Rect2(OVEN.position.x + 8, OVEN.position.y + 14 + i * 65, OVEN.size.x - 16, 61)
 
 
 static func rack_slot(i: int) -> Rect2:
+	if st_tex("st_rack") != null:   # 와이어 선반 2단 × 2칸 (빵이 아래 선반 위에 놓이게)
+		return Rect2(RACK.position.x + 6 + (i % 2) * 72, RACK.position.y + 4 + int(i / 2) * 60, 70, 66)
 	return Rect2(RACK.position.x + 6 + (i % 2) * 72, RACK.position.y + 8 + int(i / 2) * 74, 70, 70)
 
 
@@ -138,36 +152,48 @@ func _draw() -> void:
 		return
 	var ph: Dictionary = D.PHASES[int(S.phase_idx)]
 	var can_knead: bool = str(ph.id).begins_with("bake") and not S.time_up
-	# 벽 / 타일 / 바닥
-	draw_rect(Rect2(0, 0, 640, 232), Color(0.87, 0.91, 0.89))
-	for x in range(0, 640, 24):
-		draw_line(Vector2(x, 32), Vector2(x, 232), Color(1, 1, 1, 0.7), 1.0)
-	for y in range(32, 232, 24):
-		draw_line(Vector2(0, y), Vector2(640, y), Color(1, 1, 1, 0.7), 1.0)
-	draw_rect(Rect2(0, 232, 640, 128), Color(0.55, 0.48, 0.40))
-	draw_rect(Rect2(0, 232, 640, 3), Color(0.45, 0.38, 0.31))
-	draw_colored_polygon(PackedVector2Array([Vector2(354, 34), Vector2(454, 34), Vector2(474, 66), Vector2(334, 66)]), Color(0.66, 0.70, 0.71))
+	# 벽 / 타일 / 바닥 (배경 그림이 있으면 그림으로)
+	var has_bg := Art.draw_bg(self, "bg_kitchen")
+	if not has_bg:
+		draw_rect(Rect2(0, 0, 640, 232), Color(0.87, 0.91, 0.89))
+		for x in range(0, 640, 24):
+			draw_line(Vector2(x, 32), Vector2(x, 232), Color(1, 1, 1, 0.7), 1.0)
+		for y in range(32, 232, 24):
+			draw_line(Vector2(0, y), Vector2(640, y), Color(1, 1, 1, 0.7), 1.0)
+		draw_rect(Rect2(0, 232, 640, 128), Color(0.55, 0.48, 0.40))
+		draw_rect(Rect2(0, 232, 640, 3), Color(0.45, 0.38, 0.31))
+		draw_colored_polygon(PackedVector2Array([Vector2(354, 34), Vector2(454, 34), Vector2(474, 66), Vector2(334, 66)]), Color(0.66, 0.70, 0.71))
 
-	# 벽 선반: 발효종(르방) 병
-	draw_rect(Rect2(10, 150, 96, 4), Color(0.55, 0.40, 0.25))
+	# 벽 선반: 발효종(르방) 병 (배경 그림에는 선반이 그려져 있다)
+	if not has_bg:
+		draw_rect(Rect2(10, 150, 96, 4), Color(0.55, 0.40, 0.25))
 	if S.get("levain") != null:
 		var lvd: Dictionary = D.LEVAINS[S.levain.type]
 		var v := float(S.levain.v)
 		var jar := Rect2(44, 112, 26, 36)
-		UIUtil.rounded(self, jar, Color(0.85, 0.92, 0.95, 0.75), Color(0.5, 0.6, 0.65), 4, 1)
-		var lv := (0.2 + 0.7 * v / 100.0) + 0.04 * sin(_t * 1.5)
-		draw_rect(Rect2(jar.position.x + 3, jar.end.y - 3 - 30 * lv, jar.size.x - 6, 30 * lv), lvd.color)
-		for k in 3:
-			draw_circle(Vector2(jar.position.x + 8 + k * 5, jar.end.y - 8 - k * 4), 1.2, Color(1, 1, 1, 0.8 if v >= 50.0 else 0.3))
-		draw_rect(Rect2(jar.position.x - 1, jar.position.y - 3, jar.size.x + 2, 4), Color(0.6, 0.45, 0.3))
+		var ltex: Texture2D = Art.sprite("levain", S.levain.type)
+		if ltex != null:   # 르방 병 그림 (시험판)
+			Art.draw_sprite_feet(self, ltex, Vector2(88, 106) if has_bg else Vector2(57, 150), 34.0 if has_bg else 40.0)
+		else:
+			UIUtil.begin_smooth()   # 르방 병은 픽셀화하지 않고 부드럽게
+			UIUtil.rounded(self, jar, Color(0.85, 0.92, 0.95, 0.75), Color(0.5, 0.6, 0.65), 4, 1)
+			var lv := (0.2 + 0.7 * v / 100.0) + 0.04 * sin(_t * 1.5)
+			draw_rect(Rect2(jar.position.x + 3, jar.end.y - 3 - 30 * lv, jar.size.x - 6, 30 * lv), lvd.color)
+			for k in 3:
+				draw_circle(Vector2(jar.position.x + 8 + k * 5, jar.end.y - 8 - k * 4), 1.2, Color(1, 1, 1, 0.8 if v >= 50.0 else 0.3))
+			draw_rect(Rect2(jar.position.x - 1, jar.position.y - 3, jar.size.x + 2, 4), Color(0.6, 0.45, 0.3))
+			UIUtil.end_smooth()
 		UIUtil.tag(self, "%s %s" % [str(lvd.name).replace(" 르방", ""), D.levain_grade(v)], Vector2(57, 104), 8)
 
 	# 반죽대
-	draw_rect(Rect2(KNEAD.position + Vector2(0, 34), Vector2(KNEAD.size.x, KNEAD.size.y - 34)), Color(0.66, 0.48, 0.29))
-	draw_rect(Rect2(KNEAD.position, Vector2(KNEAD.size.x, 36)), Color(0.91, 0.78, 0.60))
-	draw_rect(Rect2(KNEAD.position + Vector2(0, KNEAD.size.y - 4), Vector2(KNEAD.size.x, 4)), Color(0.44, 0.30, 0.17))
-	UIUtil.ellipse(self, KNEAD.position + Vector2(50, 18), Vector2(40, 10), Color(1, 1, 1, 0.45))
-	UIUtil.ellipse(self, KNEAD.position + Vector2(50, 16), Vector2(20, 12), Color(0.97, 0.91, 0.81))
+	if st_tex("st_knead") != null:
+		draw_texture_rect(st_tex("st_knead"), KNEAD, false)
+	else:
+		draw_rect(Rect2(KNEAD.position + Vector2(0, 34), Vector2(KNEAD.size.x, KNEAD.size.y - 34)), Color(0.66, 0.48, 0.29))
+		draw_rect(Rect2(KNEAD.position, Vector2(KNEAD.size.x, 36)), Color(0.91, 0.78, 0.60))
+		draw_rect(Rect2(KNEAD.position + Vector2(0, KNEAD.size.y - 4), Vector2(KNEAD.size.x, 4)), Color(0.44, 0.30, 0.17))
+		UIUtil.ellipse(self, KNEAD.position + Vector2(50, 18), Vector2(40, 10), Color(1, 1, 1, 0.45))
+		UIUtil.ellipse(self, KNEAD.position + Vector2(50, 16), Vector2(20, 12), Color(0.97, 0.91, 0.81))
 	if can_knead:
 		draw_rect(KNEAD.grow(2), Color(1.0, 0.85, 0.4, 0.35 + 0.25 * sin(_t * 4.0)), false, 2.0)
 	var khint := "탭해서 반죽" if can_knead else ("쉬는 시간" if ph.id == "break" else "지금은 반죽 불가")
@@ -175,38 +201,53 @@ func _draw() -> void:
 	UIUtil.tag(self, "반죽대", KNEAD.position + Vector2(KNEAD.size.x / 2, 52))
 
 	# 발효실
-	UIUtil.rounded(self, PROOF, Color(0.74, 0.79, 0.81), Color(0.42, 0.48, 0.50), 6, 2)
+	var ptex := st_tex("st_proof")
+	if ptex != null:
+		draw_texture_rect(ptex, PROOF, false)
+	else:
+		UIUtil.rounded(self, PROOF, Color(0.74, 0.79, 0.81), Color(0.42, 0.48, 0.50), 6, 2)
 	for i in D.PROOF_SLOTS:
 		var r := proof_slot(i)
-		UIUtil.rounded(self, r, Color(1, 1, 1, 0.5), Color(1, 1, 1, 0.85), 5, 2)
+		if ptex == null:
+			UIUtil.rounded(self, r, Color(1, 1, 1, 0.5), Color(1, 1, 1, 0.85), 5, 2)
 		var it = S.proofer[i]
 		if it == null:
-			UIUtil.text(self, "비어 있음", r.position + Vector2(0, 27), 9, Color(0.3, 0.3, 0.3, 0.6), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			UIUtil.text(self, "비어 있음", r.position + Vector2(0, 22 if ptex != null else 27), 9, Color(0.3, 0.3, 0.3, 0.6), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 			continue
 		var p: float = it.p
 		var second: bool = it.stage == "proof2"
-		Art.dough(self, it.type, r.position + Vector2(r.size.x / 2, 13), 1.0, p, second)
-		UIUtil.gauge(self, Rect2(r.position + Vector2(6, 25), Vector2(r.size.x - 12, 4)), p, D.PROOF_MAX, D.PROOF_BAND)
 		var txt := "발효 중" if p < 0.55 else ("부푸는 중" if p < 0.75 else ("딱 좋아요!" if p < 1.0 else ("많이 부풂" if p < 1.25 else "과발효!")))
 		var stage_name := "2차" if second else ("1차" if P.needs(it.type, "proof2") or P.needs(it.type, "shape") else "")
+		if ptex != null:   # 유리장 칸이 낮아서 한 줄로
+			Art.dough(self, it.type, r.position + Vector2(r.size.x / 2, 10), 0.85, p, second)
+			UIUtil.gauge(self, Rect2(r.position + Vector2(6, 20), Vector2(r.size.x - 12, 4)), p, D.PROOF_MAX, D.PROOF_BAND)
+			UIUtil.text(self, "%s %s · %s" % [D.BREADS[it.type].name, stage_name, txt], r.position + Vector2(0, 32), 7, INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			continue
+		Art.dough(self, it.type, r.position + Vector2(r.size.x / 2, 13), 1.0, p, second)
+		UIUtil.gauge(self, Rect2(r.position + Vector2(6, 25), Vector2(r.size.x - 12, 4)), p, D.PROOF_MAX, D.PROOF_BAND)
 		UIUtil.text(self, "%s %s" % [D.BREADS[it.type].name, stage_name], r.position + Vector2(0, 36), 7, INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		UIUtil.text(self, txt, r.position + Vector2(0, 44), 7, Color(0.35, 0.3, 0.25), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	UIUtil.tag(self, "발효실", PROOF.position + Vector2(PROOF.size.x / 2, -2))
 
 	# 성형대
 	var tier2 := D.tier_unlocked(2, int(S.day))
-	draw_rect(Rect2(SHAPE.position + Vector2(0, 74), Vector2(SHAPE.size.x, SHAPE.size.y - 74)), Color(0.62, 0.45, 0.28))
-	draw_rect(Rect2(SHAPE.position + Vector2(0, 66), Vector2(SHAPE.size.x, 10)), Color(0.85, 0.72, 0.54))
+	var stex := st_tex("st_shape")
+	if stex != null:
+		draw_texture_rect(stex, SHAPE, false)
+	else:
+		draw_rect(Rect2(SHAPE.position + Vector2(0, 74), Vector2(SHAPE.size.x, SHAPE.size.y - 74)), Color(0.62, 0.45, 0.28))
+		draw_rect(Rect2(SHAPE.position + Vector2(0, 66), Vector2(SHAPE.size.x, 10)), Color(0.85, 0.72, 0.54))
 	for i in D.SHAPE_SLOTS:
 		var r := shape_slot(i)
-		UIUtil.rounded(self, Rect2(r.position + Vector2(0, 40), Vector2(r.size.x, 30)), Color(0.93, 0.84, 0.68), Color(0.72, 0.58, 0.40), 4, 1)
+		if stex == null:
+			UIUtil.rounded(self, Rect2(r.position + Vector2(0, 40), Vector2(r.size.x, 30)), Color(0.93, 0.84, 0.68), Color(0.72, 0.58, 0.40), 4, 1)
 		var it = S.shaper[i]
 		if it == null:
 			continue
 		var shaped: bool = it.get("shaped", false)
 		if not shaped:
 			draw_rect(r.grow(1), Color(1.0, 0.85, 0.4, 0.35 + 0.25 * sin(_t * 4.0)), false, 2.0)
-		Art.dough(self, it.type, r.position + Vector2(r.size.x / 2, 52), 1.2, 1.0 if shaped else 0.9, shaped)
+		Art.dough(self, it.type, r.position + Vector2(r.size.x / 2, 40 if stex != null else 52), 1.2, 1.0 if shaped else 0.9, shaped)
 		UIUtil.rounded(self, Rect2(r.position + Vector2(1, 2), Vector2(r.size.x - 2, 24)), Color(1, 1, 1, 0.85), Color(0, 0, 0, 0), 3)
 		UIUtil.text(self, D.BREADS[it.type].name, r.position + Vector2(0, 12), 7, INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		if not shaped:
@@ -216,16 +257,28 @@ func _draw() -> void:
 	UIUtil.tag(self, "성형대", SHAPE.position + Vector2(SHAPE.size.x / 2, 88))   # 아래 안내 문구와 겹치지 않게
 
 	# 오븐
-	UIUtil.rounded(self, OVEN, Color(0.30, 0.27, 0.25), Color(0.16, 0.13, 0.12), 6, 2)
+	var otex := st_tex("st_oven")
+	if otex != null:
+		draw_texture_rect(otex, OVEN, false)
+	else:
+		UIUtil.rounded(self, OVEN, Color(0.30, 0.27, 0.25), Color(0.16, 0.13, 0.12), 6, 2)
 	for i in D.OVEN_SLOTS:
 		var r := oven_slot(i)
 		var it = S.oven[i]
-		UIUtil.rounded(self, r, Color(0.18, 0.14, 0.12), Color(0.55, 0.52, 0.50), 5, 2)
+		if otex == null:
+			UIUtil.rounded(self, r, Color(0.18, 0.14, 0.12), Color(0.55, 0.52, 0.50), 5, 2)
 		if it == null:
-			UIUtil.text(self, "비어 있음", r.position + Vector2(0, 34), 9, Color(1, 1, 1, 0.35), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			UIUtil.text(self, "비어 있음", r.position + Vector2(0, 28 if otex != null else 34), 9, Color(1, 1, 1, 0.35), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 			continue
 		draw_rect(r.grow(-3), Color(1.0, 0.5, 0.1, 0.18 + 0.06 * sin(_t * 5.0)))
 		var b: float = it.b
+		var txt := "굽는 중…" if b < 0.6 else ("노릇해지는 중" if b < 0.85 else ("황금빛!" if b < 1.08 else ("진한 갈색…" if b < 1.3 else "타고 있어요!")))
+		if otex != null:   # 오븐 칸이 낮아서 한 줄로
+			for k in 2:
+				Art.bread(self, it.type, r.position + Vector2(r.size.x / 2 - 18 + k * 36, 14), 1.0, Art.oven_color(b))
+			UIUtil.gauge(self, Rect2(r.position + Vector2(6, 27), Vector2(r.size.x - 12, 4)), b, D.BAKE_MAX, D.BAKE_BAND)
+			UIUtil.text(self, "%s x%d · %s" % [D.BREADS[it.type].name, D.batch_of(it.type), txt], r.position + Vector2(0, 40), 7, Color(1.0, 0.88, 0.71), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+			continue
 		for k in 2:
 			Art.bread(self, it.type, r.position + Vector2(r.size.x / 2 - 22 + k * 44, 18), 1.3, Art.oven_color(b))
 		if b > 1.2:
@@ -233,17 +286,19 @@ func _draw() -> void:
 				var ph2 := fmod(_t * 0.8 + k * 0.33, 1.0)
 				draw_circle(r.position + Vector2(r.size.x / 2 - 10 + k * 10, 14 - ph2 * 12), 2.5 + ph2 * 3.0, Color(0.6, 0.6, 0.6, 0.6 * (1.0 - ph2)))
 		UIUtil.gauge(self, Rect2(r.position + Vector2(8, 32), Vector2(r.size.x - 16, 5)), b, D.BAKE_MAX, D.BAKE_BAND)
-		var txt := "굽는 중…" if b < 0.6 else ("노릇해지는 중" if b < 0.85 else ("황금빛!" if b < 1.08 else ("진한 갈색…" if b < 1.3 else "타고 있어요!")))
 		UIUtil.text(self, "%s x%d%s" % [D.BREADS[it.type].name, D.batch_of(it.type), " (공정 생략)" if it.get("skip", false) else ""], r.position + Vector2(0, 47), 7, Color(1.0, 0.88, 0.71, 0.8), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 		UIUtil.text(self, txt, r.position + Vector2(0, 57), 7, Color(1.0, 0.88, 0.71), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	UIUtil.tag(self, "오븐", OVEN.position + Vector2(OVEN.size.x / 2, -2))
 
 	# 식힘대
-	draw_rect(RACK, Color(0.71, 0.73, 0.73), false, 4.0)
-	for x in range(int(RACK.position.x) + 8, int(RACK.end.x) - 4, 9):
-		draw_line(Vector2(x, RACK.position.y + 2), Vector2(x, RACK.end.y - 2), Color(0.80, 0.82, 0.83), 1.0)
-	draw_line(Vector2(RACK.position.x + 6, RACK.end.y), Vector2(RACK.position.x + 6, RACK.end.y + 18), Color(0.6, 0.62, 0.62), 3.0)
-	draw_line(Vector2(RACK.end.x - 6, RACK.end.y), Vector2(RACK.end.x - 6, RACK.end.y + 18), Color(0.6, 0.62, 0.62), 3.0)
+	if st_tex("st_rack") != null:
+		draw_texture_rect(st_tex("st_rack"), RACK, false)
+	else:
+		draw_rect(RACK, Color(0.71, 0.73, 0.73), false, 4.0)
+		for x in range(int(RACK.position.x) + 8, int(RACK.end.x) - 4, 9):
+			draw_line(Vector2(x, RACK.position.y + 2), Vector2(x, RACK.end.y - 2), Color(0.80, 0.82, 0.83), 1.0)
+		draw_line(Vector2(RACK.position.x + 6, RACK.end.y), Vector2(RACK.position.x + 6, RACK.end.y + 18), Color(0.6, 0.62, 0.62), 3.0)
+		draw_line(Vector2(RACK.end.x - 6, RACK.end.y), Vector2(RACK.end.x - 6, RACK.end.y + 18), Color(0.6, 0.62, 0.62), 3.0)
 	for i in D.RACK_SLOTS:
 		var r := rack_slot(i)
 		var it = S.rack[i]
@@ -269,7 +324,7 @@ func _draw_cooling(r: Rect2, it: Dictionary, ready: bool) -> void:
 	var tint: Color = Color(0, 0, 0, 0) if ready else Art.BREAD_COLORS[it.type].lerp(Color(0.95, 0.35, 0.15), glow)
 	if heat >= 2:   # 아직 뜨거운 빵 둘레의 붉은 열기
 		UIUtil.ellipse(self, center + Vector2(0, 2), Vector2(24, 12), Color(1.0, 0.45, 0.15, 0.10 + 0.06 * heat + 0.05 * sin(_t * 5.0)))
-	Art.bread(self, it.type, center, 2.0, tint)
+	Art.bread(self, it.type, center + Vector2(0, -2), 1.7, tint)
 	for k in heat:   # 김: 뜨거울수록 많이, 진하게
 		var ph3 := fmod(_t * 0.9 + k * 0.33, 1.0)
 		var x := center.x - (heat - 1) * 6 + k * 12 + sin(_t * 3.0 + k) * 2.0
@@ -293,6 +348,8 @@ func _draw_cooling(r: Rect2, it: Dictionary, ready: bool) -> void:
 		var hot := k < heat
 		var ic := Vector2(box.get_center().x - 14 + k * 14, box.get_center().y)
 		var col := Color(0.92, 0.32, 0.12) if hot else Color(0.55, 0.75, 0.90)
+		if UIUtil.draw_icon(self, "hot" if hot else "cool", ic, 11.0):   # 불꽃·눈송이 아이콘 그림
+			continue
 		if hot:   # 불꽃 모양
 			draw_colored_polygon(PackedVector2Array([ic + Vector2(0, -5), ic + Vector2(3.5, 1), ic + Vector2(0, 4), ic + Vector2(-3.5, 1)]), col)
 			draw_circle(ic + Vector2(0, 1.5), 1.6, Color(1.0, 0.85, 0.3))
