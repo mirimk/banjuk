@@ -212,8 +212,8 @@ func _draw() -> void:
 		if not shaped:
 			UIUtil.text(self, "탭해서 성형", r.position + Vector2(0, 22), 7, Color(0.55, 0.3, 0.1), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	if not tier2:
-		UIUtil.text(self, "3일차부터 사용", SHAPE.position + Vector2(0, 100), 8, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, SHAPE.size.x)
-	UIUtil.tag(self, "성형대", SHAPE.position + Vector2(SHAPE.size.x / 2, 92))
+		UIUtil.text(self, "3일차부터 사용", SHAPE.position + Vector2(0, 110), 8, Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, SHAPE.size.x)
+	UIUtil.tag(self, "성형대", SHAPE.position + Vector2(SHAPE.size.x / 2, 88))   # 아래 안내 문구와 겹치지 않게
 
 	# 오븐
 	UIUtil.rounded(self, OVEN, Color(0.30, 0.27, 0.25), Color(0.16, 0.13, 0.12), 6, 2)

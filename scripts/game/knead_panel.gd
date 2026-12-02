@@ -207,6 +207,8 @@ func _draw_timing() -> void:
 		var r := Rect2(PANEL.position.x + 110 + i * 42, BAR.end.y + 6, 36, 16)
 		var on := i < hits.size()
 		UIUtil.rounded(self, r, Color(0.35, 0.64, 0.41) if on else Color(0.90, 0.83, 0.73), Color(0, 0, 0, 0), 4)
+		if on:   # 누른 점수 (초록 칸 안에 숫자)
+			UIUtil.text(self, str(int(hits[i])), r.position + Vector2(0, 12), 10, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 
 
 func _draw_rub(dough_c: Color, sq: float) -> void:
