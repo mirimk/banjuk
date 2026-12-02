@@ -304,7 +304,7 @@ func _draw_cooling(r: Rect2, it: Dictionary, ready: bool) -> void:
 
 func _draw_staff_bubble() -> void:
 	# 직원 이름 / 말풍선
-	UIUtil.tag(self, "사장", BOSS_FEET + Vector2(0, -74), 8)
+	UIUtil.tag(self, "사장", BOSS_FEET + Vector2(0, -86), 8)   # 모자 위 (덩치가 커져서 위로)
 	UIUtil.tag(self, "크루", CREW_FEET + Vector2(0, -40), 8)
 	if say_t > 0.0 and say_who != "":
 		# 긴 대사는 두 줄로 (말풍선 너비 최대 200)
@@ -312,6 +312,6 @@ func _draw_staff_bubble() -> void:
 		var w := minf(200.0, tw + 16.0)
 		var two := tw + 16.0 > 200.0
 		var h := 34.0 if two else 20.0
-		var anchor := BOSS_FEET + Vector2(-w / 2, -80 - h) if say_who == "boss" else CREW_FEET + Vector2(-w - 10, -36 - h)
+		var anchor := BOSS_FEET + Vector2(-w / 2, -94 - h) if say_who == "boss" else CREW_FEET + Vector2(-w - 10, -36 - h)
 		UIUtil.rounded(self, Rect2(anchor, Vector2(w, h)), Color.WHITE, Color(0.6, 0.5, 0.4), 6, 1)
 		UIUtil.text_wrap(self, say_text, anchor + Vector2(8, 14), w - 16, 10, INK, 2)
