@@ -192,7 +192,8 @@ func _draw() -> void:
 		_draw_timing()
 	else:
 		_draw_rub(dough_c, sq)
-	UIUtil.text(self, feedback, Vector2(PANEL.position.x, BAR.position.y - 8), 11, Color(0.35, 0.23, 0.12), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
+	var fb := feedback if feedback != "" or mode == "timing" else "문지르기"
+	UIUtil.text(self, fb, Vector2(PANEL.position.x, BAR.position.y - 8), 11, Color(0.35, 0.23, 0.12), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
 
 
 func _draw_timing() -> void:
