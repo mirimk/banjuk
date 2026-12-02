@@ -441,8 +441,7 @@ func _run_story() -> void:
 				var before := GameState.levain_value()
 				GameState.add_levain(float(o.lev), "care")
 				var lvd: Dictionary = D.LEVAINS[S.levain.type]
-				GameState.announce("%s 상태 %s → %s" % [lvd.name, D.levain_grade(before), D.levain_grade(GameState.levain_value())],
-					"%d → %d / 100" % [int(before), int(GameState.levain_value())], "levain")
+				GameState.announce("%s 상태 %s → %s" % [lvd.name, D.levain_grade(before), D.levain_grade(GameState.levain_value())], "", "levain")
 			if o.get("set", "") == "stay":   # 명부에 이름을 올리는 순간의 몸과 마음 상태가 어떤 식빵이 될지 정한다
 				S.stay_snap = {"st": float(S.stamina), "dmg": float(S.damage), "mood": float(S.mood)}
 			Sound.sfx("good")
@@ -485,7 +484,7 @@ func _on_kitchen_hit(what: String, idx: int) -> void:
 func _no_stamina(need: float) -> bool:
 	if float(S.stamina) >= need:
 		return false
-	GameState.announce("체력이 부족해요! (필요 %d · 현재 %d)" % [int(need), int(S.stamina)], "아래 '빵 먹기'로 회복하세요. 빵값은 일급에서 차감돼요", "warn")
+	GameState.announce("체력이 부족해요! (필요 %d · 현재 %d)" % [int(need), int(S.stamina)], "아래 '빵 먹기'로 회복하세요", "warn")
 	return true
 
 
@@ -493,7 +492,7 @@ func _check_tired() -> void:
 	if float(S.stamina) < 10.0 and not _tired_warned:
 		_tired_warned = true
 		get_tree().create_timer(0.8).timeout.connect(func() -> void:
-			GameState.announce("체력이 바닥나고 있어요!", "아래 '빵 먹기'로 회복할 수 있어요 (일급에서 차감)", "warn"))
+			GameState.announce("체력이 바닥나고 있어요!", "아래 '빵 먹기'로 회복할 수 있어요", "warn"))
 
 
 func open_picker() -> void:
@@ -553,8 +552,8 @@ func click_proof(i: int) -> void:
 		return
 	if P.needs(it.type, "shape"):
 		var skip_msg := "바로 오븐에 넣기 (성형%s 생략 → 등급 F)" % (" · 2차 발효" if P.needs(it.type, "proof2") else "")
-		GameState.overlay.choose("%s 발효 %s (%d)\n다음 공정은 성형이에요." % [D.BREADS[it.type].name, KneadPanel.word(score), int(score)],
-			["성형대로 옮기기 (정상 공정)", skip_msg], func(k: int) -> void:
+		GameState.overlay.choose("%s 발효 %s\n다음 공정은 성형이에요." % [D.BREADS[it.type].name, KneadPanel.word(score)],
+			["성형대로 옮기기", skip_msg], func(k: int) -> void:
 				if k == 0:
 					_proof_to_shaper(i, score)
 				else:
@@ -576,7 +575,7 @@ func _proof_to_shaper(i: int, score: float) -> void:
 	it.shaped = false
 	S.shaper[j] = it
 	S.proofer[i] = null
-	GameState.toast("발효 %s (%d) → 성형대로! 탭해서 모양을 잡으세요" % [KneadPanel.word(score), int(score)])
+	GameState.toast("발효 %s → 성형대로!" % KneadPanel.word(score))
 	Sound.sfx("good" if score >= 70.0 else "click")
 
 
@@ -589,10 +588,10 @@ func _proof_to_oven(i: int, score: float, skip: bool) -> void:
 	S.proofer[i] = null
 	if it.stage == "proof2":
 		it.ps2 = score
-		GameState.toast("2차 발효 %s (%d) → 오븐으로!" % [KneadPanel.word(score), int(score)])
+		GameState.toast("2차 발효 %s → 오븐으로!" % KneadPanel.word(score))
 	else:
 		it.ps = score
-		GameState.toast(("공정 생략! " if skip else "") + "발효 %s (%d) → 오븐으로!" % [KneadPanel.word(score), int(score)])
+		GameState.toast(("공정 생략! " if skip else "") + "발효 %s → 오븐으로!" % KneadPanel.word(score))
 	Sound.sfx("good" if score >= 70.0 and not skip else "click")
 
 
@@ -625,8 +624,8 @@ func click_shape(i: int) -> void:
 		shaper.start(i, it.type, float(S.stamina), float(S.damage))
 		return
 	if P.needs(it.type, "proof2"):
-		GameState.overlay.choose("%s 성형 완료 (%d)\n다음 공정은 2차 발효예요." % [D.BREADS[it.type].name, int(it.ss)],
-			["2차 발효실로 옮기기 (정상 공정)", "바로 오븐에 넣기 (2차 발효 생략 → 등급 F)"], func(k: int) -> void:
+		GameState.overlay.choose("%s 성형 완료\n다음 공정은 2차 발효예요." % D.BREADS[it.type].name,
+			["2차 발효실로 옮기기", "바로 오븐에 넣기 (2차 발효 생략 → 등급 F)"], func(k: int) -> void:
 				if k == 0:
 					_shaper_to_proof(i)
 				else:
@@ -670,7 +669,7 @@ func _finish_shape(slot: int, score: float) -> void:
 	GameState.add_stat("damage", float(t.dmg_shape))
 	it.ss = score
 	it.shaped = true
-	GameState.toast("성형 %s (%d) · 다시 탭하면 다음 공정으로" % [KneadPanel.word(score), int(score)])
+	GameState.toast("성형 %s!" % KneadPanel.word(score))
 	_check_tired()
 
 
@@ -690,9 +689,9 @@ func click_oven(i: int) -> void:
 	var t: Dictionary = D.TIERS[D.tier_of(it.type)]
 	GameState.add_stat("damage", float(t.dmg_oven) + (3.0 if float(it.b) > 1.25 else 0.0))   # 오븐 열기
 	S.today.made = int(S.today.made) + D.batch_of(it.type)
-	var g: String = D.grade_of(q).g
-	GameState.toast("굽기 %s (%d) → 빵 완성! 등급 %s · 개당 %s%s" % [KneadPanel.word(bs), int(bs), g, D.fmt_money(D.sale_price(it.type, g)), " (공정 생략)" if it.get("skip", false) else ""])
-	Sound.sfx("great" if g == "S" or g == "A" else "good")
+	# 최종 등급은 다 식은 뒤 식힘대에서 보여 준다
+	GameState.toast("굽기 %s → 식힘대로!" % KneadPanel.word(bs))
+	Sound.sfx("great" if bs >= 85.0 else "good")
 	if float(S.damage) >= 30.0 and not S.flags.get("heat_hint", false):
 		S.flags.heat_hint = true
 		get_tree().create_timer(0.9).timeout.connect(func() -> void:
@@ -769,7 +768,7 @@ func open_eat() -> void:
 		var nm: String = D.STAFF_BREAD.name if o.type == "" else "%s (%s)" % [D.BREADS[o.type].name, o.g]
 		labels.append("%s  체력+%d · -%s" % [nm, int(o.st), D.fmt_money(float(o.cost))])
 	Sound.sfx("click")
-	GameState.overlay.choose("무엇을 먹을까요?  (체력 %d · 기분 %d)\n비싼 빵일수록 체력과 기분이 많이 올라요. 빵값은 일급에서 차감 (모자라면 빚)" % [int(S.stamina), int(S.mood)], labels, func(k: int) -> void:
+	GameState.overlay.choose("무엇을 먹을까요?  (체력 %d · 기분 %d)\n비싼 빵일수록 체력과 기분이 많이 올라요." % [int(S.stamina), int(S.mood)], labels, func(k: int) -> void:
 		eat(opts[k]))
 
 
@@ -791,7 +790,7 @@ func eat(o: Dictionary) -> void:
 	GameState.add_stat("mood", float(o.st) * (D.MOOD_PER_EAT_ST - D.MOOD_PER_ST_GAIN))   # 먹는 즐거움 (합쳐서 체력의 절반만큼)
 	_tired_warned = false
 	var nm: String = "빵" if o.type == "" else D.BREADS[o.type].name
-	GameState.toast("%s을(를) 먹었다. 체력 +%d · 기분 +%d · 일급 -%s" % [nm, int(o.st), int(round(float(S.mood) - mood_before)), D.fmt_money(float(o.cost))])
+	GameState.toast("%s을(를) 먹었다. 체력 +%d · 기분 +%d" % [nm, int(o.st), int(round(float(S.mood) - mood_before))])
 	Sound.sfx("good")
 
 
@@ -923,7 +922,7 @@ func _secret_leave(c: Dictionary, bread) -> void:
 			else:
 				_leave(c, "…이 정도 빵이라면, 이 정도 발효종이겠지. 키우는 건 당신 몫이야.", 3.0)
 			get_tree().create_timer(0.5).timeout.connect(func() -> void:
-				GameState.announce("「%s」을(를) 얻었다!" % lv.name, "상태 %s (%d/100) · %s" % [D.levain_grade(float(S.levain.v)), int(S.levain.v), lv.perk], "levain"))
+				GameState.announce("「%s」을(를) 얻었다!" % lv.name, "", "levain"))
 		7:
 			_leave(c, "…잘 가. 어느 쪽으로든.", 2.8)
 		_:
@@ -1071,8 +1070,9 @@ func _order_stars(items: Array, fast: float, wrong: int, scores: Dictionary, del
 			st += 0.5
 		elif fast < 0.25:
 			st -= 1.0
-	if scores.has("req"):
-		st += 0.5 if float(scores.req) >= 80.0 else (-1.0 if float(scores.req) < 50.0 else 0.0)
+	if scores.has("req"):   # 요청사항: 제대로 들어주면 +, 어설프면 0, 놓치면 크게 깎인다 (빨리 건넸어도)
+		var rq := float(scores.req)
+		st += 0.5 if rq >= D.REQ_GOOD else (0.0 if rq >= D.REQ_OK else (-1.0 if rq >= D.REQ_BAD else -2.0))
 	if scores.has("pack"):
 		st += 0.3 if float(scores.pack) >= 85.0 else (-0.7 if float(scores.pack) < 50.0 else 0.0)
 	st -= 0.5 * wrong
@@ -1102,6 +1102,11 @@ func _finish_order(c: Dictionary) -> void:
 		price += _item_price(it)
 	var tip := 300 if float(S.mood) >= 70.0 else 0   # 기분이 좋으면 기본 팁
 	var fast := D.fast_tip(float(c.fast))
+	# 요청사항을 제대로 들어주지 않으면 아무리 빨리 건네도 팁이 없다
+	var req_missed := _svc_scores.has("req") and float(_svc_scores.req) < D.REQ_OK
+	if req_missed:
+		tip = 0
+		fast = {}
 	var fast_amt := 0
 	if not fast.is_empty():
 		fast_amt = maxi(100, int(round(price * float(fast.rate) / 100.0)) * 100)
@@ -1121,12 +1126,14 @@ func _finish_order(c: Dictionary) -> void:
 	var msg: String = GameState.customer_react(int(c.p), "thanks", D.THANKS) if fast.is_empty() else str(fast.msg)
 	if st >= 4.5 and fast.is_empty():
 		msg = GameState.customer_react(int(c.p), "great", ["와, 완벽해요! 또 올게요!"])
-	elif st <= 2.0:
+	elif st <= 2.0 or req_missed:
 		msg = GameState.customer_react(int(c.p), "meh", ["…음, 다음엔 더 신경 써 주세요."])
 	var money := "+%s" % D.fmt_money(float(price)) + (" · 팁 %s" % D.fmt_money(float(tip)) if tip > 0 else "")
 	_leave(c, "%s\n%s  %s" % [msg, D.star_text(st), money], 2.4)
 	if fast_amt > 0:
 		GameState.toast("빨리 건네서 팁 +%s!" % D.fmt_money(float(fast_amt)))
+	elif req_missed:
+		GameState.toast("요청을 제대로 들어주지 못해 별점이 깎이고 팁이 없어요")
 
 
 func _earn(n: int) -> void:

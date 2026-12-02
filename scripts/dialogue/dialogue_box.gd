@@ -70,8 +70,8 @@ func _ready() -> void:
 	_choices.add_theme_constant_override("v_separation", 4)
 	_panel.add_child(_choices)
 
-	_hint = UIUtil.label("▼ 클릭 / Space", 9, Color(0.95, 0.84, 0.62))
-	_hint.position = Vector2(530, 78)
+	_hint = UIUtil.label("▼", 11, Color(0.95, 0.84, 0.62))
+	_hint.position = Vector2(600, 76)
 	_panel.add_child(_hint)
 
 	_set_visible(false)

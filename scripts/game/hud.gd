@@ -40,7 +40,6 @@ func _draw() -> void:
 	if scr != "game":
 		loc = "집"
 	UIUtil.text(self, "%d일차" % int(S.day), Vector2(244, 19), 13, Color(1.0, 0.97, 0.92))
-	UIUtil.text(self, "/ %d" % D.LAST_DAY, Vector2(246, 29), 7, Color(1.0, 0.97, 0.92, 0.6))
 	UIUtil.text(self, time, Vector2(290, 22), 17, Color(1.0, 0.84, 0.54))
 	var lw := UIUtil.FONT.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x + 12.0
 	UIUtil.rounded(self, Rect2(344, 9, lw, 15), Color(1, 1, 1, 0.13), Color(0, 0, 0, 0), 5)

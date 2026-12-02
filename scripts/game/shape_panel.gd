@@ -204,7 +204,6 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, 640, 360), Color(0.08, 0.05, 0.02, 0.55))
 	UIUtil.rounded(self, PANEL, Color(1.0, 0.97, 0.92), Color(0.54, 0.35, 0.17), 10, 2)
 	UIUtil.text(self, "%s 성형하기" % D.BREADS[type].name, PANEL.position + Vector2(0, 22), 14, Color(0.35, 0.23, 0.12), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
-	UIUtil.text(self, HOW.get(shape, "") + " — 점선을 따라 그리세요", PANEL.position + Vector2(0, 36), 9, Color(0.54, 0.35, 0.17), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
 	Art.bread(self, type, PANEL.position + Vector2(PANEL.size.x - 26, 22), 1.0)
 	# 작업판 + 반죽
 	UIUtil.rounded(self, AREA, Color(0.93, 0.86, 0.74), Color(0.80, 0.68, 0.52), 8, 1)
@@ -230,8 +229,7 @@ func _draw() -> void:
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * coverage(), bar.size.y)), Color(0.50, 0.81, 0.53))
 	var left := maxf(0.0, TIME - elapsed)
 	draw_rect(Rect2(bar.position + Vector2(0, 11), Vector2(bar.size.x * left / TIME, 3)), Color(0.9, 0.45, 0.2))
-	var fb := feedback if feedback != "" else "따라 그린 정도 %d%% · 남은 시간 %.1f초" % [int(coverage() * 100.0), left]
-	UIUtil.text(self, fb, Vector2(PANEL.position.x, bar.end.y + 16), 10, Color(0.35, 0.23, 0.12), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
+	UIUtil.text(self, feedback, Vector2(PANEL.position.x, bar.end.y + 16), 10, Color(0.35, 0.23, 0.12), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
 
 
 func _gui_input(event: InputEvent) -> void:

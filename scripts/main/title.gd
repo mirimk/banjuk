@@ -19,7 +19,7 @@ func _ready() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(title)
 
-	var sub := UIUtil.label("BANJUK  ·  빵을 만들수록, 나는 조금씩 사라진다", 11, Color(0.75, 0.62, 0.48))
+	var sub := UIUtil.label("빵을 만들수록, 나는 조금씩 사라진다", 11, Color(0.75, 0.62, 0.48))
 	sub.position = Vector2(0, 106)
 	sub.size = Vector2(640, 20)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -49,12 +49,6 @@ func _ready() -> void:
 	var quit_btn := UIUtil.button("종료")
 	quit_btn.pressed.connect(func() -> void: get_tree().quit())
 	box.add_child(quit_btn)
-
-	var hint := UIUtil.label("마우스 클릭 · Space/Enter 결정 · Esc 설정        프로토타입 v0.4 · 7일차까지 (임시 그래픽)", 9, Color(0.55, 0.45, 0.38))
-	hint.position = Vector2(0, 336)
-	hint.size = Vector2(640, 16)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(hint)
 
 	if GameState.has_save():
 		_btn_continue.grab_focus()

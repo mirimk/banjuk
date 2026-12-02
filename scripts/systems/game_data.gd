@@ -66,11 +66,17 @@ const EXTRA_PAT_PER_ITEM := 5.0   # 빵이 하나 늘 때마다 손님이 더 �
 const REQUESTS := [
 	{"id": "heat", "secs": 3, "text": "3초만 데워 주세요"},
 	{"id": "heat", "secs": 5, "text": "5초 데워 주세요"},
-	{"id": "heat", "secs": 8, "text": "8초 따뜻하게 데워 주세요"},
+	{"id": "heat", "secs": 6, "text": "6초 따뜻하게 데워 주세요"},
 	{"id": "cut", "pieces": 2, "text": "반으로 잘라 주세요"},
 	{"id": "cut", "pieces": 3, "text": "세 조각으로 잘라 주세요"},
 	{"id": "cut", "pieces": 4, "text": "네 조각으로 잘라 주세요"},
 ]
+
+## 요청사항 점수(0~100) 기준: GOOD↑ 별 +0.5 / OK↑ 0 / BAD↑ 별 -1 / 그 아래 별 -2. OK 미만이면 팁(기본·빨리 건넴) 없음.
+## 예) 5초 요청에 3초만 데우면 약 30점 → 별 -2, 팁 없음. 4초면 약 77점 → 0.
+const REQ_GOOD := 90.0
+const REQ_OK := 70.0
+const REQ_BAD := 40.0
 
 ## 요청이 붙을 확률 (날짜별)
 static func request_chance(day: int) -> float:

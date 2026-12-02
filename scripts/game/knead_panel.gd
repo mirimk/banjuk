@@ -44,7 +44,7 @@ var _btn: Button
 func _ready() -> void:
 	size = Vector2(640, 360)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	_btn = UIUtil.button("반죽! (Space)", 14)
+	_btn = UIUtil.button("반죽!", 14)
 	_btn.position = Vector2(PANEL.position.x + 100, PANEL.end.y - 36)
 	_btn.size = Vector2(140, 28)
 	_btn.focus_mode = Control.FOCUS_NONE
@@ -182,8 +182,7 @@ func _done_with(msg: String) -> void:
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 640, 360), Color(0.08, 0.05, 0.02, 0.55))
 	UIUtil.rounded(self, PANEL, Color(1.0, 0.97, 0.92), Color(0.54, 0.35, 0.17), 10, 2)
-	var how := "타이밍 맞춰 누르기" if mode == "timing" else "문질러 치대기"
-	UIUtil.text(self, "%s 반죽하기 · %s" % [D.BREADS[type].name, how], PANEL.position + Vector2(0, 24), 14, Color(0.35, 0.23, 0.12), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
+	UIUtil.text(self, "%s 반죽하기" % D.BREADS[type].name, PANEL.position + Vector2(0, 24), 14, Color(0.35, 0.23, 0.12), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
 	Art.bread(self, type, PANEL.position + Vector2(PANEL.size.x - 26, 20), 1.1)
 	var sq := sin(_squish * PI) * 0.25
 	var dough_c := Color(0.97, 0.91, 0.81) if type != "wholewheat" else Color(0.84, 0.72, 0.56)
@@ -193,10 +192,7 @@ func _draw() -> void:
 		_draw_timing()
 	else:
 		_draw_rub(dough_c, sq)
-	var fb := feedback
-	if fb == "":
-		fb = "빨간 막대가 초록 구간에 왔을 때 누르세요!" if mode == "timing" else "반죽을 좌우로 문지르세요! (드래그 / ← →)"
-	UIUtil.text(self, fb, Vector2(PANEL.position.x, BAR.position.y - 8), 11, Color(0.35, 0.23, 0.12), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
+	UIUtil.text(self, feedback, Vector2(PANEL.position.x, BAR.position.y - 8), 11, Color(0.35, 0.23, 0.12), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
 
 
 func _draw_timing() -> void:
@@ -211,7 +207,6 @@ func _draw_timing() -> void:
 		var r := Rect2(PANEL.position.x + 110 + i * 42, BAR.end.y + 6, 36, 16)
 		var on := i < hits.size()
 		UIUtil.rounded(self, r, Color(0.35, 0.64, 0.41) if on else Color(0.90, 0.83, 0.73), Color(0, 0, 0, 0), 4)
-		UIUtil.text(self, str(int(hits[i])) if on else "·", r.position + Vector2(0, 12), 10, Color.WHITE if on else Color(0.5, 0.4, 0.3), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 
 
 func _draw_rub(dough_c: Color, sq: float) -> void:
@@ -230,12 +225,10 @@ func _draw_rub(dough_c: Color, sq: float) -> void:
 	# 게이지 + 남은 시간
 	UIUtil.rounded(self, BAR, Color(0.90, 0.83, 0.73), Color(0, 0, 0, 0), 9)
 	draw_rect(Rect2(BAR.position, Vector2(BAR.size.x * fill, BAR.size.y)), Color(0.50, 0.81, 0.53))
-	UIUtil.text(self, "%d%%" % int(fill * 100.0), BAR.position + Vector2(0, 14), 11, Color(0.2, 0.35, 0.2), HORIZONTAL_ALIGNMENT_CENTER, BAR.size.x)
 	var left := maxf(0.0, RUB_TIME - elapsed)
 	var tr := Rect2(BAR.position.x, BAR.end.y + 8, BAR.size.x, 6)
 	draw_rect(tr, Color(0.90, 0.83, 0.73))
 	draw_rect(Rect2(tr.position, Vector2(tr.size.x * left / RUB_TIME, tr.size.y)), Color(0.9, 0.3, 0.2).lerp(Color(0.95, 0.7, 0.3), left / RUB_TIME))
-	UIUtil.text(self, "남은 시간 %.1f초" % left, tr.position + Vector2(0, 20), 9, Color(0.45, 0.32, 0.2), HORIZONTAL_ALIGNMENT_CENTER, tr.size.x)
 
 
 func _gui_input(event: InputEvent) -> void:

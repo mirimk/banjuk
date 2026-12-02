@@ -62,20 +62,13 @@ func lock_reason(type: String) -> String:
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 640, 360), Color(0.08, 0.05, 0.02, 0.55))
 	UIUtil.rounded(self, PANEL, Color(1.0, 0.97, 0.92), Color(0.54, 0.35, 0.17), 10, 2)
-	UIUtil.text(self, "어떤 빵을 만들까요?  (반죽 1판 = 1단계 %d · 2단계 %d · 3단계 %d개)" % [int(D.TIERS[1].batch), int(D.TIERS[2].batch), int(D.TIERS[3].batch)], PANEL.position + Vector2(0, 22), 14, INK, HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
-	UIUtil.text(self, "등급별 값  " + D.grade_price_text(), Vector2(PANEL.position.x + 12, PANEL.end.y - 12), 8, Color(0.54, 0.35, 0.17))
+	UIUtil.text(self, "어떤 빵을 만들까요?", PANEL.position + Vector2(0, 22), 14, INK, HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
 	var mouse := get_local_mouse_position()
 	for tier in [1, 2, 3]:
 		var t: Dictionary = D.TIERS[tier]
 		var y := card(tier, 0).position.y
 		var unlocked := D.tier_unlocked(tier, day)
-		UIUtil.text(self, t.name, Vector2(PANEL.position.x + 10, y + 18), 12, INK if unlocked else Color(INK, 0.4))
-		var sub := "체력 -%d" % (int(t.st_knead) + int(t.st_shape))
-		if t.get("levain", false):
-			sub += " · 손상+" if GameState.s.get("flags", {}).get("boss_starter", false) else " · 르방 -%s" % str(D.LEVAIN_USE)
-		UIUtil.text(self, sub, Vector2(PANEL.position.x + 10, y + 32), 8, Color(0.54, 0.35, 0.17, 1.0 if unlocked else 0.4))
-		var flow := P.flow_text(tier).replace(" → ", "→")
-		UIUtil.text_wrap(self, flow, Vector2(PANEL.position.x + 10, y + 44), 80, 7, Color(0.45, 0.35, 0.28, 1.0 if unlocked else 0.4), 3)
+		UIUtil.text(self, t.name, Vector2(PANEL.position.x + 10, y + 40), 12, INK if unlocked else Color(INK, 0.4))
 		var types := row_types(tier)
 		for i in types.size():
 			var key: String = types[i]
@@ -85,11 +78,6 @@ func _draw() -> void:
 			UIUtil.rounded(self, r, Color.WHITE if reason == "" else Color(0.92, 0.89, 0.85), Color(0.88, 0.48, 0.22) if hover else Color(0.91, 0.81, 0.66), 8, 2)
 			Art.bread(self, key, r.position + Vector2(r.size.x / 2, 24), 2.0, Color(0, 0, 0, 0), 1.0 if reason == "" else 0.35)
 			UIUtil.text(self, D.BREADS[key].name, r.position + Vector2(0, 50), 11, INK if reason == "" else Color(INK, 0.45), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-			if reason == "":
-				UIUtil.text(self, "S %s · %s" % [D.fmt_money(D.sale_price(key, "S")), "타이밍" if D.BREADS[key].knead == "timing" else "문지르기"], r.position + Vector2(0, 63), 8, Color(0.54, 0.35, 0.17), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
-			else:
-				var short := "%d일차 해금" % int(t.unlock) if not unlocked else "발효종 필요"
-				UIUtil.text(self, "잠김 · " + short, r.position + Vector2(0, 63), 8, Color(0.6, 0.25, 0.2), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 
 
 func _gui_input(event: InputEvent) -> void:

@@ -46,9 +46,14 @@ func _build_settle() -> void:
 	var sb := UIUtil.panel_style(Color(1.0, 0.99, 0.97), Color(0.8, 0.75, 0.68), 1)
 	sb.set_content_margin_all(12)
 	panel.add_theme_stylebox_override("panel", sb)
-	panel.position = Vector2(180, 36)
 	panel.custom_minimum_size = Vector2(280, 0)
-	_content.add_child(panel)
+	# 영수증이 길어지면 화면 밖으로 잘리지 않게 스크롤 (드래그·휠), '집으로' 버튼은 항상 아래에 보인다
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(176, 36)
+	scroll.size = Vector2(292, 280)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_content.add_child(scroll)
+	scroll.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 1)
 	panel.add_child(box)
@@ -65,23 +70,22 @@ func _build_settle() -> void:
 	_row(box, "버려진 반죽 · 남은 빵", "%d개 · %d개" % [int(t.lost), int(t.discarded)])
 	if int(S.day) >= D.DELIVERY_START:
 		_row(box, "배달 완료 · 취소", "%d건 · %d건" % [int(t.deliv), int(t.deliv_fail)])
-		_row(box, "  배달 수입 (수수료 차감 후)", D.fmt_money(float(t.deliv_rev)))
+		_row(box, "  배달 수입", D.fmt_money(float(t.deliv_rev)))
 		_row(box, "  배달 수수료", "-" + D.fmt_money(float(t.deliv_fee)))
-	_row(box, "팁 (빨리 건넨 손님 %d명)" % int(t.get("fast_tips", 0)), D.fmt_money(float(t.tips)))
+	_row(box, "팁", D.fmt_money(float(t.tips)))
 	box.add_child(HSeparator.new())
 	_row(box, "오늘 매출", D.fmt_money(float(t.revenue)))
 	var n := int(t.get("star_n", 0))
 	var avg := float(t.star10) / 10.0 / n if n > 0 else 3.0
-	var mult := D.star_mult(avg)
-	var star_row := "손님 별점 %s %.1f (%d명) · ×%s" % [D.star_text(avg), avg, n, str(mult)]
+	var star_row := "손님 별점 %s" % D.star_text(avg)
 	_row(box, star_row, ("+" if int(t.star_bonus) >= 0 else "") + D.fmt_money(float(t.star_bonus)), 10,
 		Color(0.70, 0.48, 0.02) if int(t.star_bonus) >= 0 else Color(0.75, 0.2, 0.15))
 	if int(t.eaten) > 0:
-		_row(box, "먹은 빵 %d개 (일급에서 차감)" % int(t.eaten), "-" + D.fmt_money(float(t.eat_cost)))
+		_row(box, "먹은 빵 %d개" % int(t.eaten), "-" + D.fmt_money(float(t.eat_cost)))
 	if int(t.get("soldout", 0)) > 0:
-		_row(box, "품절 패널티 %d명 (일급에서 차감)" % int(t.soldout), "-" + D.fmt_money(float(t.soldout_cost)))
+		_row(box, "품절", "-" + D.fmt_money(float(t.soldout_cost)))
 	if int(t.get("late", 0)) > 0:
-		_row(box, "늦어서 떠난 손님 %d명 (일급에서 차감)" % int(t.late), "-" + D.fmt_money(float(t.late_cost)))
+		_row(box, "늦어서 떠난 손님 %d명" % int(t.late), "-" + D.fmt_money(float(t.late_cost)))
 	_row(box, "오늘 일급", D.fmt_money(float(int(t.revenue) + int(t.star_bonus) - int(t.eat_cost) - int(t.get("soldout_cost", 0)) - int(t.get("late_cost", 0)))), 14)
 	_row(box, "현재 소지금", D.fmt_money(float(S.money)))
 	if S.flags.get("levain_door", false) and int(S.day) == 2 and S.get("levain") != null:
@@ -90,7 +94,9 @@ func _build_settle() -> void:
 		box.add_child(note)
 	var btn := UIUtil.button("집으로", 13)
 	btn.pressed.connect(_go_home)
-	box.add_child(btn)
+	btn.position = Vector2(270, 322)
+	btn.size = Vector2(100, 30)
+	_content.add_child(btn)
 	btn.grab_focus()
 
 
@@ -132,19 +138,15 @@ func _build_home() -> void:
 	if S.night == "":
 		box.add_child(UIUtil.label("%d일차 밤 · 오늘 번 돈으로 무엇을 할까?" % int(S.day), 15, ink))
 		var rewards := D.rewards_for(int(S.day))
-		var nxt := D.REWARDS.filter(func(r: Dictionary) -> bool: return int(r.unlock) == int(S.day) + 1)
-		var hint := "하나만 고를 수 있어요. 날이 갈수록 할 수 있는 일이 늘어나요."
-		if int(S.day) < D.LAST_DAY and not nxt.is_empty():
-			hint += " (내일 추가: %s)" % ", ".join(nxt.map(func(r: Dictionary) -> String: return r.name))
-		box.add_child(UIUtil.label(hint, 9, Color(0.42, 0.31, 0.25)))
+		box.add_child(UIUtil.label("하나만 고를 수 있어요.", 9, Color(0.42, 0.31, 0.25)))
 		var row := GridContainer.new()
 		row.columns = 3
 		row.add_theme_constant_override("h_separation", 6)
 		row.add_theme_constant_override("v_separation", 6)
 		box.add_child(row)
 		for r in rewards:
-			var b := UIUtil.button("%s · %s\n%s" % [r.name, "무료" if int(r.cost) == 0 else D.fmt_money(float(r.cost)), r.desc], 9)
-			b.custom_minimum_size = Vector2(160, 60 if rewards.size() > 6 else 72)
+			var b := UIUtil.button("%s\n%s" % [r.name, "무료" if int(r.cost) == 0 else D.fmt_money(float(r.cost))], 11)
+			b.custom_minimum_size = Vector2(160, 52)
 			b.disabled = int(r.cost) > 0 and int(S.money) < int(r.cost)   # 무료 보상은 빚이 있어도 고를 수 있다
 			b.pressed.connect(_take_reward.bind(r.id))
 			row.add_child(b)

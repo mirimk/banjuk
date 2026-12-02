@@ -230,7 +230,7 @@ func _ready() -> void:
 		_line(box, "옆에는 오른쪽 끝마디가 바랜 크루아상 하나가, 3년 만에 새벽 공기를 마시고 있었다.", 10, Color(fg, 0.85))
 	var lv := "르방 없음" if S.get("levain") == null else "%s %s" % [D.LEVAINS[S.levain.type].name, D.levain_grade(levain_v(S))]
 	_line(box, "7일의 기록 · 별점 ★%.1f · 소지금 %s · %s" % [avg_stars(S), D.fmt_money(float(S.money)), lv], 9, Color(fg, 0.6))
-	_line(box, "다른 선택, 다른 7일을 보내면 다른 결말을 볼 수 있어요 (나만의 빵 1 · 빵 10 · 식빵 5)", 8, Color(fg, 0.5))
+	_line(box, "다른 선택, 다른 7일을 보내면 다른 결말을 볼 수 있어요", 8, Color(fg, 0.5))
 	var btn := UIUtil.button("타이틀로", 13)
 	btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	btn.pressed.connect(func() -> void:
