@@ -215,9 +215,13 @@ func _draw_timing() -> void:
 
 
 func _draw_rub(dough_c: Color, sq: float) -> void:
-	UIUtil.rounded(self, RUB_AREA, Color(0.93, 0.86, 0.74), Color(0.80, 0.68, 0.52), 8, 1)
+	var kb := Art.sprite("mg", "mg_knead_board")
+	if kb != null:
+		draw_texture_rect(kb, Rect2(RUB_AREA.position - Vector2(8, 4), RUB_AREA.size + Vector2(16, 8)), false)
+	else:
+		UIUtil.rounded(self, RUB_AREA, Color(0.93, 0.86, 0.74), Color(0.80, 0.68, 0.52), 8, 1)
 	# 밀가루 자국
-	for k in 7:
+	for k in (0 if kb != null else 7):
 		draw_circle(RUB_AREA.position + Vector2(20 + k * 42, 62 - (k % 3) * 6), 1.5, Color(1, 1, 1, 0.6))
 	var c := RUB_AREA.get_center() + Vector2(_dough_off, 2)
 	var stretch := absf(_dough_off) / 14.0

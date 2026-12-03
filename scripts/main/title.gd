@@ -13,13 +13,25 @@ func _ready() -> void:
 	GameState.screen = "title"
 	Sound.bgm("title")
 
-	var title := UIUtil.label("반죽", 56, Color(0.98, 0.88, 0.66))
-	title.position = Vector2(0, 30)
-	title.size = Vector2(640, 76)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(title)
+	var has_art := Art.sprite("bg", "title_bg") != null
+	var logo_tex := UIUtil.ui_tex("title_logo")
+	if logo_tex != null:
+		var logo := TextureRect.new()
+		logo.texture = logo_tex
+		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		logo.position = Vector2(200, 16)
+		logo.size = Vector2(240, 92)
+		logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(logo)
+	else:
+		var title := UIUtil.label("반죽", 56, Color(0.98, 0.88, 0.66))
+		title.position = Vector2(0, 30)
+		title.size = Vector2(640, 76)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		add_child(title)
 
-	var sub := UIUtil.label("빵을 만들수록, 나는 조금씩 사라진다", 11, Color(0.75, 0.62, 0.48))
+	var sub := UIUtil.label("빵을 만들수록, 나는 조금씩 사라진다", 11, Color(0.36, 0.20, 0.30) if has_art else Color(0.75, 0.62, 0.48))
 	sub.position = Vector2(0, 106)
 	sub.size = Vector2(640, 20)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -27,8 +39,8 @@ func _ready() -> void:
 
 	var hero := BreadCharacter.new()
 	hero.kind = "banjuk"
-	hero.position = Vector2(320, 190)
-	hero.scale = Vector2(2.5, 2.5)
+	hero.position = Vector2(320, 190) if not has_art else Vector2(196, 318)   # 그림 배경에서는 버튼 왼쪽 길 위에
+	hero.scale = Vector2(2.5, 2.5) if not has_art else Vector2(2.2, 2.2)
 	add_child(hero)
 
 	var box := VBoxContainer.new()
@@ -83,6 +95,9 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	if Art.draw_bg(self, "title_bg"):
+		UIUtil.rounded(self, Rect2(200, 105, 240, 19), Color(1.0, 0.95, 0.90, 0.82), Color(0, 0, 0, 0), 9)   # 부제 뒤 받침
+		return
 	draw_rect(Rect2(0, 0, 640, 360), Color(0.16, 0.10, 0.08))
 	UIUtil.ellipse(self, Vector2(320, 150), Vector2(260, 150), Color(0.24, 0.15, 0.10))
 	var types := ["cream", "choco", "sausage", "baguette", "wholewheat", "soboro"]

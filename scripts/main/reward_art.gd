@@ -4,6 +4,7 @@ extends Control
 
 const UIUtil = preload("res://scripts/systems/ui_util.gd")
 const BreadCharacter = preload("res://scripts/characters/bread_character.gd")
+const Art = preload("res://scripts/systems/art.gd")
 
 const W := 320.0
 const H := 150.0
@@ -37,6 +38,9 @@ func setup(a: String, dmg: float) -> void:
 	if _hero == null:
 		return
 	_hero.damage = dmg
+	var has_pic := Art.sprite("reward", "reward_" + art) != null   # 그림이 있으면 그림만 보여 준다
+	_hero.visible = not has_pic
+	_front.visible = not has_pic
 	_hero.rotation = 0.0
 	_hero.walking = false
 	_hero.scale = Vector2(3, 3)
@@ -64,6 +68,10 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	var pic := Art.sprite("reward", "reward_" + art)
+	if pic != null:
+		draw_texture_rect(pic, Rect2(0, 0, W, H), false)
+		return
 	match art:
 		"sleep":
 			_bg(Color(0.16, 0.17, 0.32))

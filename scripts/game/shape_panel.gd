@@ -206,7 +206,11 @@ func _draw() -> void:
 	UIUtil.text(self, "%s 성형하기" % D.BREADS[type].name, PANEL.position + Vector2(0, 22), 14, Color(0.35, 0.23, 0.12), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
 	Art.bread(self, type, PANEL.position + Vector2(PANEL.size.x - 26, 22), 1.0)
 	# 작업판 + 반죽
-	UIUtil.rounded(self, AREA, Color(0.93, 0.86, 0.74), Color(0.80, 0.68, 0.52), 8, 1)
+	var sb := Art.sprite("mg", "mg_shape_board")
+	if sb != null:
+		draw_texture_rect(sb, AREA.grow(4), false)
+	else:
+		UIUtil.rounded(self, AREA, Color(0.93, 0.86, 0.74), Color(0.80, 0.68, 0.52), 8, 1)
 	var dough_c := Color(0.97, 0.91, 0.81) if type != "wholewheat" else Color(0.84, 0.72, 0.56)
 	var c := AREA.get_center()
 	UIUtil.begin_smooth()   # 반죽은 픽셀화하지 않고 부드럽게

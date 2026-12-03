@@ -171,6 +171,10 @@ static func _bread_draw(ci: CanvasItem, type: String, center: Vector2, sc: float
 
 ## 식빵 한 덩이 (엔딩용). variant: blackrice / mugwort / milk / chestnut / pumpkin
 static func loaf(ci: CanvasItem, variant: String, col: Color, center: Vector2, sc: float = 1.0) -> void:
+	var t := sprite("loaf", "loaf_" + variant)
+	if t != null:
+		draw_sprite_w(ci, t, center, 84.0 * sc, Color.WHITE, 1.0, 80.0 * sc)
+		return
 	UIUtil.begin_smooth()   # 빵·반죽 그림은 픽셀화하지 않고 부드럽게
 	_loaf_draw(ci, variant, col, center, sc)
 	UIUtil.end_smooth()

@@ -114,7 +114,13 @@ func _draw() -> void:
 		UIUtil.text(self, "›", Vector2(326 + k * 12, 178), 22, Color(0.54, 0.35, 0.17, a))
 	# 봉투 / 상자
 	var bag_c := Color(0.86, 0.72, 0.52) if not box else Color(0.78, 0.60, 0.40)
-	if box:
+	var bag_tex := Art.sprite("mg", "mg_box" if box else "mg_bag")
+	if bag_tex != null:
+		if box:
+			draw_texture_rect(bag_tex, Rect2(BAG.position.x - 10, BAG.position.y + 20, 136, 102), false)
+		else:
+			draw_texture_rect(bag_tex, BAG, false)
+	elif box:
 		UIUtil.rounded(self, BAG, bag_c, bag_c.darkened(0.3), 4, 2)
 		draw_line(BAG.position + Vector2(0, 40), BAG.position + Vector2(BAG.size.x, 40), bag_c.darkened(0.3), 2.0)
 	else:
@@ -122,7 +128,8 @@ func _draw() -> void:
 		draw_polyline(PackedVector2Array([BAG.position + Vector2(8, 0), BAG.position + Vector2(BAG.size.x - 8, 0), BAG.end, Vector2(BAG.position.x, BAG.end.y), BAG.position + Vector2(8, 0)]), bag_c.darkened(0.3), 2.0)
 		for k in 6:
 			draw_line(BAG.position + Vector2(8 + k * 17, 2), BAG.position + Vector2(6 + k * 18, 10), bag_c.darkened(0.15), 1.0)
-	UIUtil.text(self, "반죽 BAKERY", BAG.position + Vector2(0, BAG.size.y - 16), 9, bag_c.darkened(0.45), HORIZONTAL_ALIGNMENT_CENTER, BAG.size.x)
+	if bag_tex == null:
+		UIUtil.text(self, "반죽 BAKERY", BAG.position + Vector2(0, BAG.size.y - 16), 9, bag_c.darkened(0.45), HORIZONTAL_ALIGNMENT_CENTER, BAG.size.x)
 	# 스티커
 	if packed_count() == types.size():
 		var sp := _sticker_pos()

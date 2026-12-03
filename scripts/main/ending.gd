@@ -209,6 +209,8 @@ func _ready() -> void:
 			title = LOAVES[_key].title
 			text = LOAVES[_key].text
 	S.flags["ending_%s_%s" % [_kind, _key]] = true
+	if Art.sprite("bg", "ending_bg_light") != null:
+		_dark = _kind == "loaf"   # 그림 배경: 명부(식빵) 엔딩은 어두운 방, 나머지는 새벽 골목
 
 	if _kind == "own":
 		var hero := BreadCharacter.new()
@@ -254,7 +256,12 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	if _dark:
+	if Art.draw_bg(self, "ending_bg_dark" if _dark else "ending_bg_light"):
+		# 글자가 잘 읽히도록 글 상자 뒤를 은은하게 가린다
+		var scrim := Color(0.06, 0.04, 0.08, 0.62) if _dark else Color(1.0, 0.96, 0.90, 0.78)
+		UIUtil.rounded(self, Rect2(36, 90, 568, 262), scrim, Color(0, 0, 0, 0), 12)
+		UIUtil.ellipse(self, Vector2(320, 56), Vector2(90, 52), Color(1.0, 0.9, 0.7, 0.22 + 0.06 * sin(_t)) if not _dark else Color(0.75, 0.6, 1.0, 0.18 + 0.05 * sin(_t)))
+	elif _dark:
 		draw_rect(Rect2(0, 0, 640, 360), Color(0.07, 0.05, 0.09))
 		UIUtil.ellipse(self, Vector2(320, 120), Vector2(300, 200), Color(0.23, 0.17, 0.31, 0.8 + 0.1 * sin(_t)))
 	else:
@@ -277,7 +284,7 @@ func _draw() -> void:
 		"loaf":
 			UIUtil.ellipse(self, c + Vector2(0, 32), Vector2(70, 8), Color(0, 0, 0, 0.3))
 			Art.loaf(self, _key, LOAVES[_key].color, c)
-			_face(c + Vector2(0, 4))
+			_face(c + (Vector2(-14, 8) if Art.sprite("loaf", "loaf_" + _key) != null else Vector2(0, 4)))
 
 
 ## 빵이 된 반죽이의 얼굴 (작은 눈과 입)

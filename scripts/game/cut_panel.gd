@@ -136,8 +136,12 @@ func _draw() -> void:
 	var how := "반으로" if pieces == 2 else "%d조각으로" % pieces
 	UIUtil.text(self, "%s %s 자르기" % [D.BREADS[type].name, how], PANEL.position + Vector2(0, 24), 15, Color(0.35, 0.23, 0.12), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
 	# 도마
-	UIUtil.rounded(self, BOARD, Color(0.82, 0.64, 0.42), Color(0.62, 0.45, 0.28), 10, 2)
-	for k in 4:
+	var bt := Art.sprite("mg", "mg_board")
+	if bt != null:
+		draw_texture_rect(bt, Rect2(150, 86, 320, 144), false)   # 손잡이는 왼쪽으로 빠진다
+	else:
+		UIUtil.rounded(self, BOARD, Color(0.82, 0.64, 0.42), Color(0.62, 0.45, 0.28), 10, 2)
+	for k in (0 if bt != null else 4):
 		draw_line(BOARD.position + Vector2(10, 20 + k * 28), BOARD.position + Vector2(BOARD.size.x - 10, 24 + k * 28), Color(0.74, 0.56, 0.36), 1.0)
 	# 빵 (자른 조각은 살짝 벌어진다)
 	var xs: Array = [BREAD.position.x]
