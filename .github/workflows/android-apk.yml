@@ -1,4 +1,4 @@
-# 푸시할 때마다 Godot 로 안드로이드 APK (와 업로드 키가 있으면 플레이 스토어용 AAB) 를 빌드한다.
+# 푸시할 때마다(브랜치 무관) Godot 로 안드로이드 APK (와 업로드 키가 있으면 플레이 스토어용 AAB) 를 빌드한다.
 # - 모든 브랜치: Actions 탭 > 해당 실행 > Artifacts 에서 zip 으로 받기
 # - Releases: main 은 "latest-apk", 다른 브랜치는 "apk-브랜치이름" 에 Banjuk.apk 를 바로 올림 (폰에서 로그인·압축 해제 없이 다운로드)
 name: Android APK
