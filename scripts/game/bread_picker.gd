@@ -71,6 +71,8 @@ func _draw() -> void:
 		var unlocked := D.tier_unlocked(tier, day)
 		UIUtil.text(self, t.name, Vector2(PANEL.position.x + 10, y + 18), 12, INK if unlocked else Color(INK, 0.4))
 		var sub := "체력 -%d" % (int(t.st_knead) + int(t.st_shape))
+		if t.get("levain", false):
+			sub += " · 손상+" if GameState.s.get("flags", {}).get("boss_starter", false) else " · 르방 -%s" % str(D.LEVAIN_USE)
 		UIUtil.text(self, sub, Vector2(PANEL.position.x + 10, y + 32), 8, Color(0.54, 0.35, 0.17, 1.0 if unlocked else 0.4))
 		var flow := P.flow_text(tier).replace(" → ", "→")
 		UIUtil.text_wrap(self, flow, Vector2(PANEL.position.x + 10, y + 44), 80, 7, Color(0.45, 0.35, 0.28, 1.0 if unlocked else 0.4), 3)
