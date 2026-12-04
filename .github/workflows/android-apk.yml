@@ -111,6 +111,7 @@ jobs:
             # 붙여 넣을 때 섞인 공백·줄바꿈은 지운다
             KS_PASS="$(printf '%s' "$KS_PASS" | tr -d '[:space:]')"
             KS_ALIAS="$(printf '%s' "$KS_ALIAS" | tr -d '[:space:]')"
+            KS_PASS="${KS_PASS##*=}"; KS_ALIAS="${KS_ALIAS##*=}"   # "이름 = 값" 줄을 통째로 붙여 넣은 경우
             printf '%s' "$KS_B64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/upload.keystore" || { echo "::error::ANDROID_KEYSTORE_BASE64 값이 올바른 base64 가 아님 (일부만 복사됐을 수 있음)"; exit 1; }
             echo "키 파일 크기: $(stat -c %s "$RUNNER_TEMP/upload.keystore") 바이트 (정상: 2616)"
             keytool -list -keystore "$RUNNER_TEMP/upload.keystore" -storepass "$KS_PASS" > /tmp/kslist 2>&1 || { echo "::error::키 파일을 열 수 없음: ANDROID_KEYSTORE_PASSWORD 가 틀렸거나 BASE64 값이 잘림"; exit 1; }
