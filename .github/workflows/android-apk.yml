@@ -92,11 +92,40 @@ jobs:
           test -s build/android/Banjuk.apk
           ls -lh build/android
 
+      - name: 플레이 스토어용 AAB 내보내기 (업로드 키가 등록돼 있을 때만)
+        # GitHub > Settings > Secrets and variables > Actions 에 아래 3개를 넣으면 켜진다.
+        #   ANDROID_KEYSTORE_BASE64 · ANDROID_KEYSTORE_PASSWORD · ANDROID_KEY_ALIAS
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -e
+          OUT=build/android/Banjuk.aab
+          if [ -z "$KS_B64" ]; then
+            # 키가 아직 없으면 디버그 키로 빌드만 시험한다 (릴리스에는 올리지 않음)
+            echo "업로드 키 비밀값이 없어 시험용 AAB 만 빌드"
+            cp .github/android/debug.keystore "$RUNNER_TEMP/upload.keystore"
+            KS_ALIAS=androiddebugkey; KS_PASS=android; OUT=build/android-test/Banjuk-test.aab
+          else
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+          fi
+          mkdir -p "$(dirname "$OUT")"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null || true
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RUNNER_TEMP/upload.keystore"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_USER="$KS_ALIAS"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="$KS_PASS"
+          godot --headless --install-android-build-template --export-release "Android AAB" "$OUT"
+          test -s "$OUT"
+          ls -lh "$(dirname "$OUT")"
+          unzip -p "$OUT" base/manifest/AndroidManifest.xml | strings | grep -iE "sdk|versionCode" | head -5 || true
+          rm -f "$RUNNER_TEMP/upload.keystore"
+
       - name: Artifacts 에 올리기
         uses: actions/upload-artifact@v4
         with:
           name: Banjuk-apk-${{ github.run_number }}
-          path: build/android/Banjuk.apk
+          path: build/android/Banjuk.a*
 
       - name: Releases 에 APK 올리기 (폰에서 바로 받기)
         # main → "latest-apk", 다른 브랜치 → "apk-브랜치이름". 매번 지우고 새로 만들어서 항상 최신 커밋을 가리킨다.
@@ -109,4 +138,5 @@ jobs:
           gh release create "$TAG" build/android/Banjuk.apk --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "${TITLE} (빌드 ${{ github.run_number }})" \
             --notes "커밋 ${GITHUB_SHA::7} 에서 자동 빌드된 디버그 APK. 폰에서 아래 Banjuk.apk 를 눌러 받은 뒤 설치하세요 (출처를 알 수 없는 앱 설치 허용 필요)."
+          if [ -s build/android/Banjuk.aab ]; then gh release upload "$TAG" build/android/Banjuk.aab --clobber; fi
           echo "다운로드: https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/Banjuk.apk"
