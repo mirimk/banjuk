@@ -104,10 +104,7 @@ func debug_complete() -> void:
 func _draw() -> void:
 	draw_rect(Rect2(0, 0, 640, 360), Color(0.08, 0.05, 0.02, 0.55))
 	UIUtil.rounded(self, PANEL, Color(1.0, 0.97, 0.92), Color(0.54, 0.35, 0.17), 10, 2)
-	UIUtil.text(self, "%s하기 (빵 %d개)" % ["배달 상자 포장" if box else "봉투 포장", types.size()], PANEL.position + Vector2(0, 24), 15, Color(0.35, 0.23, 0.12), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
-	var all_in := packed_count() == types.size()
-	var how := "빵을 끌어서 %s에 넣으세요" % ("상자" if box else "봉투") if not all_in else "스티커를 눌러 봉하세요!"
-	UIUtil.text(self, how, PANEL.position + Vector2(0, 38), 10, Color(0.54, 0.35, 0.17), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
+	UIUtil.text(self, "%s하기" % ("배달 상자 포장" if box else "봉투 포장"), PANEL.position + Vector2(0, 24), 15, Color(0.35, 0.23, 0.12), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
 	# 쟁반
 	UIUtil.rounded(self, TRAY, Color(0.80, 0.80, 0.78), Color(0.55, 0.55, 0.55), 10, 2)
 	UIUtil.text(self, "쟁반", TRAY.position + Vector2(0, TRAY.size.y - 6), 8, Color(0.4, 0.4, 0.4), HORIZONTAL_ALIGNMENT_CENTER, TRAY.size.x)
@@ -126,9 +123,8 @@ func _draw() -> void:
 		for k in 6:
 			draw_line(BAG.position + Vector2(8 + k * 17, 2), BAG.position + Vector2(6 + k * 18, 10), bag_c.darkened(0.15), 1.0)
 	UIUtil.text(self, "반죽 BAKERY", BAG.position + Vector2(0, BAG.size.y - 16), 9, bag_c.darkened(0.45), HORIZONTAL_ALIGNMENT_CENTER, BAG.size.x)
-	UIUtil.text(self, "%d / %d" % [packed_count(), types.size()], BAG.position + Vector2(0, 80), 18, bag_c.darkened(0.45), HORIZONTAL_ALIGNMENT_CENTER, BAG.size.x)
 	# 스티커
-	if all_in:
+	if packed_count() == types.size():
 		var sp := _sticker_pos()
 		var pulse := 1.0 + (0.0 if sealed else 0.08 * sin(elapsed * 10.0))
 		draw_circle(sp, STICKER_R * pulse, Color(0.85, 0.30, 0.25) if not sealed else Color(0.35, 0.65, 0.35))
@@ -145,8 +141,7 @@ func _draw() -> void:
 	var bar := Rect2(PANEL.position.x + 24, PANEL.end.y - 40, PANEL.size.x - 48, 5)
 	draw_rect(bar, Color(0.90, 0.83, 0.73))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * left / limit, bar.size.y)), Color(0.9, 0.45, 0.2))
-	var fb := feedback if feedback != "" else "남은 시간 %.1f초%s" % [left, " · 떨어뜨림 %d" % misses if misses > 0 else ""]
-	UIUtil.text(self, fb, Vector2(PANEL.position.x, PANEL.end.y - 18), 11, Color(0.35, 0.23, 0.12), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
+	UIUtil.text(self, feedback, Vector2(PANEL.position.x, PANEL.end.y - 18), 11, Color(0.35, 0.23, 0.12), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
 
 
 func _gui_input(event: InputEvent) -> void:

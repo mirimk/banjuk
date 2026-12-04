@@ -111,8 +111,8 @@ func _draw() -> void:
 	draw_circle(Vector2(456, 168), 12.0, Color(0.30, 0.58, 0.30))
 	UIUtil.rounded(self, Rect2(560, 60, 66, 186), Color(0.48, 0.29, 0.14), Color(0.35, 0.20, 0.09), 30, 4)
 	draw_circle(Vector2(612, 156), 3.5, Color(1.0, 0.83, 0.42))
-	UIUtil.rounded(self, Rect2(570, 210, 46, 16), Color(1.0, 0.95, 0.87), Color(0.35, 0.20, 0.09), 3, 1)
-	UIUtil.text(self, "OPEN", Vector2(570, 222), 9, Color(0.48, 0.29, 0.14), HORIZONTAL_ALIGNMENT_CENTER, 46)
+	UIUtil.rounded(self, Rect2(570, 78, 46, 16), Color(1.0, 0.95, 0.87), Color(0.35, 0.20, 0.09), 3, 1)   # 문 위쪽 OPEN 팻말
+	UIUtil.text(self, "OPEN", Vector2(570, 90), 9, Color(0.48, 0.29, 0.14), HORIZONTAL_ALIGNMENT_CENTER, 46)
 
 	_draw_shelf()
 
@@ -181,7 +181,7 @@ func _draw_shelf() -> void:
 		if not unlocked:
 			UIUtil.rounded(self, Rect2(rr.position.x, rr.position.y + 2, rr.size.x, rr.size.y - 10), Color(0.15, 0.10, 0.06, 0.6), Color(0, 0, 0, 0), 5)
 			UIUtil.text(self, "잠김", Vector2(rr.position.x, rr.position.y + 38), 14, Color(1.0, 0.95, 0.87), HORIZONTAL_ALIGNMENT_CENTER, rr.size.x)
-	UIUtil.tag(self, "진열대 · 등급별 값 " + D.grade_price_text(), SHELF.position + Vector2(SHELF.size.x / 2, -1), 8)
+	UIUtil.tag(self, "진열대", SHELF.position + Vector2(SHELF.size.x / 2, -1), 8)
 
 
 func _draw_customer(c: Dictionary, feet: Vector2, sc: float, alpha: float) -> void:

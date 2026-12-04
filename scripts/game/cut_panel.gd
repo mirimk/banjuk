@@ -135,7 +135,6 @@ func _draw() -> void:
 	UIUtil.rounded(self, PANEL, Color(1.0, 0.97, 0.92), Color(0.54, 0.35, 0.17), 10, 2)
 	var how := "반으로" if pieces == 2 else "%d조각으로" % pieces
 	UIUtil.text(self, "%s %s 자르기" % [D.BREADS[type].name, how], PANEL.position + Vector2(0, 24), 15, Color(0.35, 0.23, 0.12), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
-	UIUtil.text(self, "점선을 따라 위에서 아래로 쓱 그으세요", PANEL.position + Vector2(0, 38), 9, Color(0.54, 0.35, 0.17), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
 	# 도마
 	UIUtil.rounded(self, BOARD, Color(0.82, 0.64, 0.42), Color(0.62, 0.45, 0.28), 10, 2)
 	for k in 4:
@@ -173,8 +172,7 @@ func _draw() -> void:
 	var bar := Rect2(BOARD.position.x, BOARD.end.y + 8, BOARD.size.x, 5)
 	draw_rect(bar, Color(0.90, 0.83, 0.73))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * left / TIME, bar.size.y)), Color(0.9, 0.45, 0.2))
-	var fb := feedback if feedback != "" else "자른 곳 %d / %d · 남은 시간 %.1f초" % [cuts.size(), guides.size(), left]
-	UIUtil.text(self, fb, Vector2(PANEL.position.x, PANEL.end.y - 22), 11, Color(0.35, 0.23, 0.12), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
+	UIUtil.text(self, feedback, Vector2(PANEL.position.x, PANEL.end.y - 22), 11, Color(0.35, 0.23, 0.12), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
 
 
 func _gui_input(event: InputEvent) -> void:

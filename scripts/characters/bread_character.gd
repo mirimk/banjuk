@@ -69,32 +69,38 @@ func _draw_banjuk(bob: float) -> void:
 
 
 func _draw_boss(bob: float) -> void:
+	# 덩치 큰 사장: 살짝 까무잡잡한 피부, 짙은 회색 옷, 수염 없음
 	var white := Color(0.97, 0.96, 0.92)
-	var skin := Color(0.96, 0.82, 0.68)
+	var skin := Color(0.74, 0.55, 0.40)
+	var cloth := Color(0.27, 0.27, 0.29)
+	var cloth_hi := Color(0.34, 0.34, 0.36)
 	var o := Vector2(0, bob * 0.5)
 	# 다리
-	draw_rect(Rect2(Vector2(-8, -10) + o, Vector2(6, 10)), Color(0.25, 0.22, 0.22))
-	draw_rect(Rect2(Vector2(2, -10) + o, Vector2(6, 10)), Color(0.25, 0.22, 0.22))
-	# 몸 + 앞치마
-	draw_rect(Rect2(Vector2(-12, -38) + o, Vector2(24, 30)), Color(0.85, 0.82, 0.76))
-	draw_rect(Rect2(Vector2(-9, -32) + o, Vector2(18, 26)), white)
-	draw_rect(Rect2(Vector2(-6, -24) + o, Vector2(12, 6)), Color(0.88, 0.86, 0.80))
-	# 팔
-	draw_rect(Rect2(Vector2(-16, -36) + o, Vector2(5, 18)), Color(0.85, 0.82, 0.76))
-	draw_rect(Rect2(Vector2(11, -36) + o, Vector2(5, 18)), Color(0.85, 0.82, 0.76))
-	# 머리
-	draw_circle(Vector2(0, -45) + o, 8.0, skin)
-	# 감은 눈(웃는 눈)
-	draw_line(Vector2(-5, -46) + o, Vector2(-2, -47) + o, Color(0.2, 0.12, 0.08), 1.2)
-	draw_line(Vector2(2, -47) + o, Vector2(5, -46) + o, Color(0.2, 0.12, 0.08), 1.2)
-	# 콧수염
-	UIUtil.ellipse(self, Vector2(-3, -41) + o, Vector2(3.5, 1.6), Color(0.75, 0.75, 0.75))
-	UIUtil.ellipse(self, Vector2(3, -41) + o, Vector2(3.5, 1.6), Color(0.75, 0.75, 0.75))
+	draw_rect(Rect2(Vector2(-11, -10) + o, Vector2(8, 10)), Color(0.18, 0.18, 0.19))
+	draw_rect(Rect2(Vector2(3, -10) + o, Vector2(8, 10)), Color(0.18, 0.18, 0.19))
+	# 몸 (넓은 어깨, 둥근 배)
+	UIUtil.rounded(self, Rect2(Vector2(-17, -40) + o, Vector2(34, 32)), cloth, Color(0, 0, 0, 0), 6)
+	UIUtil.ellipse(self, Vector2(0, -18) + o, Vector2(15, 10), cloth_hi)
+	# 단추
+	for k in 3:
+		draw_circle(Vector2(0, -34 + k * 7) + o, 1.1, Color(0.16, 0.16, 0.17))
+	# 팔 (굵게) + 손
+	draw_rect(Rect2(Vector2(-23, -38) + o, Vector2(7, 21)), cloth)
+	draw_rect(Rect2(Vector2(16, -38) + o, Vector2(7, 21)), cloth)
+	draw_circle(Vector2(-19.5, -16) + o, 3.6, skin)
+	draw_circle(Vector2(19.5, -16) + o, 3.6, skin)
+	# 목 + 머리
+	draw_rect(Rect2(Vector2(-4, -44) + o, Vector2(8, 5)), skin.darkened(0.1))
+	draw_circle(Vector2(0, -50) + o, 9.5, skin)
+	# 감은 눈(웃는 눈) + 미소
+	draw_line(Vector2(-6, -51) + o, Vector2(-2.5, -52.5) + o, Color(0.15, 0.08, 0.05), 1.3)
+	draw_line(Vector2(2.5, -52.5) + o, Vector2(6, -51) + o, Color(0.15, 0.08, 0.05), 1.3)
+	draw_arc(Vector2(0, -47) + o, 3.0, 0.3, PI - 0.3, 8, Color(0.35, 0.15, 0.08), 1.2)
 	# 제빵사 모자
-	draw_rect(Rect2(Vector2(-8, -60) + o, Vector2(16, 8)), white)
-	draw_circle(Vector2(-6, -62) + o, 5.0, white)
-	draw_circle(Vector2(0, -65) + o, 6.0, white)
-	draw_circle(Vector2(6, -62) + o, 5.0, white)
+	draw_rect(Rect2(Vector2(-9, -66) + o, Vector2(18, 8)), white)
+	draw_circle(Vector2(-7, -68) + o, 5.5, white)
+	draw_circle(Vector2(0, -71) + o, 6.5, white)
+	draw_circle(Vector2(7, -68) + o, 5.5, white)
 
 
 func _draw_crew(bob: float) -> void:

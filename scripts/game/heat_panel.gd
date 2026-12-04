@@ -9,10 +9,10 @@ const D = preload("res://scripts/systems/game_data.gd")
 const UIUtil = preload("res://scripts/systems/ui_util.gd")
 const Art = preload("res://scripts/systems/art.gd")
 
-const PANEL := Rect2(140, 50, 360, 252)
-const OVEN := Rect2(190, 92, 200, 124)
-const WINDOW := Rect2(202, 104, 128, 100)
-const BUTTON := Rect2(400, 122, 84, 84)
+const PANEL := Rect2(140, 56, 360, 212)
+const OVEN := Rect2(168, 92, 200, 124)    # 전자레인지 몸체는 OVEN.x ~ OVEN.end.x + 104 (패널 가운데 정렬)
+const WINDOW := Rect2(180, 104, 128, 100)
+const BUTTON := Rect2(378, 122, 84, 84)
 const FOG_AT := 0.55        # 목표 시간의 이 비율이 지나면 타이머에 김이 서림
 
 var type := "cream"
@@ -79,7 +79,7 @@ func release() -> void:
 	_end_t = 1.1
 	Sound.sfx("ding")
 	var how := "딱 맞아요!" if score >= 90.0 else ("조금 %s" % ("덜 데웠어요" if held < target else "뜨거워요") if score >= 55.0 else ("너무 미지근해요…" if held < target else "너무 뜨거워요!"))
-	feedback = "%.1f초 데움 (요청 %d초) — %s 점수 %d" % [held, int(target), how, int(score)]
+	feedback = "%.1f초 데움 — %s" % [held, how]
 	Sound.sfx("good" if score >= 70.0 else "bad")
 
 
@@ -94,7 +94,6 @@ func _draw() -> void:
 	draw_rect(Rect2(0, 0, 640, 360), Color(0.08, 0.05, 0.02, 0.55))
 	UIUtil.rounded(self, PANEL, Color(1.0, 0.97, 0.92), Color(0.54, 0.35, 0.17), 10, 2)
 	UIUtil.text(self, "%s %d초 데우기" % [D.BREADS[type].name, int(target)], PANEL.position + Vector2(0, 24), 15, Color(0.35, 0.23, 0.12), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
-	UIUtil.text(self, "버튼을 꾹 누르고 있다가 %d초에 손을 떼세요 (Space 도 가능)" % int(target), PANEL.position + Vector2(0, 38), 9, Color(0.54, 0.35, 0.17), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
 	# 전자레인지
 	UIUtil.rounded(self, Rect2(OVEN.position, Vector2(OVEN.size.x + 104, OVEN.size.y)), Color(0.82, 0.84, 0.86), Color(0.45, 0.48, 0.52), 8, 2)
 	var glow := 0.25 + 0.15 * sin(_t * 12.0) if holding else 0.0
@@ -123,10 +122,7 @@ func _draw() -> void:
 	draw_circle(BUTTON.get_center() + Vector2(0, 3), BUTTON.size.x / 2, Color(0.5, 0.25, 0.12))
 	draw_circle(BUTTON.get_center() + (Vector2(0, 3) if holding else Vector2.ZERO), BUTTON.size.x / 2, pressed_c)
 	UIUtil.text(self, "데우는 중" if holding else ("꾹 누르기" if not done else "완료"), BUTTON.position + Vector2(0, BUTTON.size.y / 2 + 5 + (3 if holding else 0)), 12, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, BUTTON.size.x)
-	var fb := feedback
-	if fb == "":
-		fb = "손을 떼는 순간 멈춰요" if _started else "준비되면 버튼을 누르세요"
-	UIUtil.text(self, fb, Vector2(PANEL.position.x, PANEL.end.y - 22), 11, Color(0.35, 0.23, 0.12), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
+	UIUtil.text(self, feedback, Vector2(PANEL.position.x, PANEL.end.y - 22), 11, Color(0.35, 0.23, 0.12), HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x)
 
 
 func _gui_input(event: InputEvent) -> void:

@@ -9,6 +9,7 @@ const OverlayUI = preload("res://scripts/systems/overlay_ui.gd")
 const SAVE_PATH := "user://save.json"
 const SAVE_VERSION := 3
 const STORY_PATH := "res://data/dialogues/story.json"
+const TALK_PATH := "res://data/dialogues/customers.json"
 const SCENES := {
 	"title": "res://scenes/main/title.tscn",
 	"game": "res://scenes/main/game.tscn",
@@ -24,6 +25,8 @@ var screen := "title"
 var busy := false
 var overlay: OverlayUI
 var stories: Dictionary = {}
+## 손님·직원 대사 (customers.json)
+var talk: Dictionary = {}
 
 
 func _ready() -> void:
@@ -31,6 +34,7 @@ func _ready() -> void:
 	overlay = OverlayUI.new()
 	add_child(overlay)
 	_load_stories()
+	talk = _load_json(TALK_PATH)
 
 
 # ---------------------------------------------------------------- 상태
@@ -43,6 +47,9 @@ func new_state() -> Dictionary:
 		"peaks": [], "moods": [], "stars": [],
 		"levain": null,      # {"type": "applemint", "v": 0~100}  검은 외투의 손님에게 받은 르방
 		"stay_snap": null,   # 7일차에 명부에 이름을 올릴 때의 {체력, 반죽 손상, 기분}
+		"said": {},          # 손님별로 이미 한 말 {"프로필 번호": [대사, …]} → 한 게임 안에서 같은 말을 반복하지 않는다
+		"last_say": {},      # 손님·직원별 직전 반응 대사 (연달아 같은 말 피하기)
+		"staff_i": {},       # 직원별 오늘 대사 차례
 	}
 	st.merge(day_reset(), true)
 	return st
@@ -75,13 +82,32 @@ func add_stat(key: String, delta: float) -> void:
 		var real := float(s[key]) - before
 		var k := D.MOOD_PER_ST_LOSS if real < 0.0 else D.MOOD_PER_ST_GAIN
 		s.mood = clampf(float(s.mood) + real * k, 0.0, 100.0)
+		# 르방은 주인이 지칠 때만 같이 지친다 (체력이 오를 때는 그대로)
+		if real < 0.0:
+			add_levain(real * D.LEVAIN_PER_ST_LOSS, "st")
 
 
-## 르방 상태 변화 (르방이 없으면 무시)
-func add_levain(delta: float) -> void:
+## 밸런스 테스트용 기록 (tests/balance_sim.gd 가 켬): [[이유, 변화량], …]
+var levain_log: Array = []
+var log_levain := false
+
+
+## 르방 상태 변화 (르방이 없으면 무시). 지쳐서 등급이 내려가면 알림.
+## why: time(일하는 시간) / use(3단계 빵) / st(체력 소모) / night(밤사이) / care(돌보기) / story
+func add_levain(delta: float, why: String = "story") -> void:
 	if s.get("levain") == null:
 		return
-	s.levain.v = clampf(float(s.levain.v) + delta, 0.0, 100.0)
+	if log_levain:   # 같은 이유가 이어지면 합쳐서 기록
+		if not levain_log.is_empty() and levain_log[-1][0] == why:
+			levain_log[-1][1] += delta
+		else:
+			levain_log.append([why, delta])
+	var before := float(s.levain.v)
+	s.levain.v = clampf(before + delta, 0.0, 100.0)
+	var g0 := D.levain_grade(before)
+	var g1 := D.levain_grade(float(s.levain.v))
+	if delta < 0.0 and g0 != g1 and screen == "game" and overlay != null:
+		toast("%s이(가) 지쳐 가요 (%s → %s) · 쉬는 시간에 돌봐 주세요" % [D.LEVAINS[s.levain.type].name, g0, g1])
 
 
 func levain_value() -> float:
@@ -132,10 +158,12 @@ func next_day() -> void:
 		_write_save()
 		return
 	s.day = int(s.day) + 1
-	add_levain(-D.LEVAIN_DECAY)   # 하룻밤 사이 르방이 조금 지친다 (쉬는 시간에 돌봐 주면 회복)
+	add_levain(-D.LEVAIN_DECAY, "night")   # 하룻밤 사이 르방이 조금 지친다 (쉬는 시간에 돌봐 주면 회복)
+	var late := int(D.reward_by_id(str(s.get("night", ""))).get("late", 0))
 	s.merge(day_reset(), true)
+	s.minute = 300.0 + late   # 늦잠을 잤으면 그만큼 늦게 출근
 	s.story = {"key": "morning%d" % int(s.day), "idx": 0, "ret": null}
-	await change_scene("game", "%d일차" % int(s.day), "새벽 05:00 · 주방")
+	await change_scene("game", "%d일차" % int(s.day), "새벽 %s · 주방%s" % [D.fmt_time(float(s.minute)), " (늦잠)" if late > 0 else ""])
 
 
 func quit_to_title() -> void:
@@ -289,6 +317,83 @@ func announce(title: String, sub: String = "", kind: String = "info") -> void:
 
 func ask(msg: String, on_yes: Callable) -> void:
 	overlay.ask(msg, on_yes)
+
+
+func _load_json(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		push_error("%s 을 열 수 없습니다" % path)
+		return {}
+	var d = JSON.parse_string(f.get_as_text())
+	return d if d is Dictionary else {}
+
+
+# ---------------------------------------------------------------- 손님 · 직원 대사
+
+func _talk_of(p: int) -> Dictionary:
+	var arr: Array = talk.get("customers", [])
+	return arr[p] if p >= 0 and p < arr.size() else {}
+
+
+## 손님 p 가 카운터에서 건네는 말. 날짜(1~2 / 3~4 / 5~7일차)에 맞는 대사 중 이번 게임에서 아직 안 한 말을 고른다.
+## 반죽 손상이 높으면 몸이 변한 걸 알아채는 대사(hi)가 섞여 나온다.
+func customer_line(p: int) -> String:
+	var t := _talk_of(p)
+	if t.is_empty():
+		return "안녕하세요."
+	if not s.has("said"):
+		s.said = {}
+	var key := str(p)
+	var used: Array = s.said.get(key, [])
+	var day := int(s.get("day", 1))
+	var stage := "1" if day <= 2 else ("3" if day <= 4 else "5")
+	var order: Array = []
+	if float(s.get("damage", 0.0)) >= 40.0 and randf() < 0.4:
+		order.append("hi")
+	order.append(stage)
+	for k in ["5", "3", "1"]:   # 오늘 몫을 다 했으면 지난 날짜 중 안 한 말
+		if k != stage and int(k) < int(stage):
+			order.append(k)
+	if float(s.get("damage", 0.0)) >= 40.0:
+		order.append("hi")
+	for k in order:
+		var fresh: Array = t.get(k, []).filter(func(l) -> bool: return not used.has(l))
+		if not fresh.is_empty():
+			var line: String = fresh.pick_random()
+			used.append(line)
+			s.said[key] = used
+			return line
+	# 정말 다 했으면 오늘 몫에서 다시 (직전 말은 피함)
+	return _pick_avoid(t.get(stage, ["안녕하세요."]), "line%d" % p)
+
+
+## 손님 반응: kind = thanks(계산) / great(완벽) / meh(별로) / sad(떠남). 같은 손님의 직전 말은 피한다.
+func customer_react(p: int, kind: String, fallback: Array) -> String:
+	var t := _talk_of(p)
+	var pool: Array = t.get(kind, fallback)
+	return _pick_avoid(pool if not pool.is_empty() else fallback, "%s%d" % [kind, p])
+
+
+## 주방에서 사장·크루를 탭했을 때: 그날의 대사를 차례로 (다 하면 처음부터)
+func staff_line(who: String) -> String:
+	var days: Dictionary = talk.get("staff", {}).get(who, {})
+	var pool: Array = days.get(str(int(s.get("day", 1))), days.get("1", ["…"]))
+	if not s.has("staff_i"):
+		s.staff_i = {}
+	var k := "%s%d" % [who, int(s.get("day", 1))]
+	var i := int(s.staff_i.get(k, 0))
+	s.staff_i[k] = i + 1
+	return str(pool[i % pool.size()])
+
+
+func _pick_avoid(pool: Array, key: String) -> String:
+	if not s.has("last_say"):
+		s.last_say = {}
+	var last = s.last_say.get(key, "")
+	var cand := pool.filter(func(l) -> bool: return l != last)
+	var line: String = (cand if not cand.is_empty() else pool).pick_random()
+	s.last_say[key] = line
+	return line
 
 
 func _load_stories() -> void:
