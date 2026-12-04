@@ -108,7 +108,14 @@ jobs:
             cp .github/android/debug.keystore "$RUNNER_TEMP/upload.keystore"
             KS_ALIAS=androiddebugkey; KS_PASS=android; OUT=build/android-test/Banjuk-test.aab
           else
-            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+            # 붙여 넣을 때 섞인 공백·줄바꿈은 지운다
+            KS_PASS="$(printf '%s' "$KS_PASS" | tr -d '[:space:]')"
+            KS_ALIAS="$(printf '%s' "$KS_ALIAS" | tr -d '[:space:]')"
+            printf '%s' "$KS_B64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/upload.keystore" || { echo "::error::ANDROID_KEYSTORE_BASE64 값이 올바른 base64 가 아님 (일부만 복사됐을 수 있음)"; exit 1; }
+            echo "키 파일 크기: $(stat -c %s "$RUNNER_TEMP/upload.keystore") 바이트 (정상: 2616)"
+            keytool -list -keystore "$RUNNER_TEMP/upload.keystore" -storepass "$KS_PASS" > /tmp/kslist 2>&1 || { echo "::error::키 파일을 열 수 없음: ANDROID_KEYSTORE_PASSWORD 가 틀렸거나 BASE64 값이 잘림"; exit 1; }
+            grep -qi "^${KS_ALIAS}," /tmp/kslist || { echo "::error::ANDROID_KEY_ALIAS 가 키 안의 이름과 다름 (banjuk 이어야 함)"; exit 1; }
+            echo "업로드 키 확인 완료"
           fi
           mkdir -p "$(dirname "$OUT")"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null || true
