@@ -12,6 +12,13 @@ var _btn_continue: Button
 func _ready() -> void:
 	GameState.screen = "title"
 	Sound.bgm("title")
+	# 오른쪽 아래 빌드 번호 (테스터가 어떤 버전인지 바로 알 수 있게)
+	var ver := UIUtil.label("v%s.%s" % [str(ProjectSettings.get_setting("application/config/version", "")), load("res://scripts/systems/build_info.gd").BUILD], 8, Color(0.30, 0.18, 0.12, 0.75))
+	ver.position = Vector2(500, 344)
+	ver.size = Vector2(134, 12)
+	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ver.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(ver)
 
 	var has_art := Art.sprite("bg", "title_bg") != null
 	var logo_tex := UIUtil.ui_tex("title_logo")
