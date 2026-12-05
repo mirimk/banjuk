@@ -148,11 +148,23 @@ func _add_tone(buf: PackedFloat32Array, f: float, dur: float, wave: String, vol:
 	return buf
 
 
+## 소리 데이터 끝 여유분(샘플). 재생기가 보간하면서 끝보다 몇 샘플 더 읽어도
+## 데이터 안쪽이 되도록 한다. (Android 17 의 메모리 보호에서 끝을 넘겨 읽으면 앱이 꺼졌다)
+const TAIL_PAD := 512
+
+
 func _to_wav(buf: PackedFloat32Array, loop: bool) -> AudioStreamWAV:
+	var n := buf.size()
+	var total := n + TAIL_PAD
 	var bytes := PackedByteArray()
-	bytes.resize(buf.size() * 2)
-	for i in buf.size():
-		bytes.encode_s16(i * 2, int(clampf(buf[i], -1.0, 1.0) * 30000.0))
+	bytes.resize(total * 2)
+	for i in total:
+		var v := 0.0
+		if i < n:
+			v = buf[i]
+		elif loop:
+			v = buf[(i - n) % n]   # 반복음: 앞부분을 이어 붙여 루프 경계가 매끄럽게
+		bytes.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 30000.0))
 	var w := AudioStreamWAV.new()
 	w.format = AudioStreamWAV.FORMAT_16_BITS
 	w.mix_rate = RATE
@@ -161,7 +173,7 @@ func _to_wav(buf: PackedFloat32Array, loop: bool) -> AudioStreamWAV:
 	if loop:
 		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		w.loop_begin = 0
-		w.loop_end = buf.size()
+		w.loop_end = n   # 데이터 끝(total)보다 TAIL_PAD 만큼 앞에서 되돌아간다
 	return w
 
 
